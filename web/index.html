@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>🌟 Μικροί Μαθηματικοί: Οι Αριθμοί ως το 10</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: radial-gradient(circle at center, #2b3252, #111425);
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    #loading {
+      position: absolute;
+      font-size: 24px;
+      font-weight: bold;
+      color: #ffd700;
+      text-align: center;
+      transition: opacity 0.4s ease;
+      z-index: 10;
+    }
+    .spinner {
+      margin: 16px auto;
+      width: 48px;
+      height: 48px;
+      border: 5px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #ffd700;
+      border-radius: 50%;
+      animation: spin 1s infinite linear;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    canvas {
+      display: block;
+      max-width: 100vw;
+      max-height: 100vh;
+      aspect-ratio: 16 / 9;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      border-radius: 12px;
+    }
+  </style>
+  <script src="wasm_exec.js"></script>
+</head>
+<body>
+  <div id="loading">
+    <div class="spinner"></div>
+    <p>Φόρτωση Παιχνιδιού...</p>
+    <p style="font-size: 16px; color: #a0aec0; margin-top: 8px;">Μικροί Μαθηματικοί: Οι Αριθμοί ως το 10</p>
+  </div>
+
+  <script>
+    if (!WebAssembly.instantiateStreaming) {
+      WebAssembly.instantiateStreaming = async (resp, importObject) => {
+        const source = await (await resp).arrayBuffer();
+        return await WebAssembly.instantiate(source, importObject);
+      };
+    }
+
+    const go = new Go();
+    WebAssembly.instantiateStreaming(fetch("game.wasm"), go.importObject)
+      .then(result => {
+        const loading = document.getElementById("loading");
+        if (loading) {
+          loading.style.opacity = "0";
+          setTimeout(() => loading.remove(), 400);
+        }
+        go.run(result.instance);
+      })
+      .catch(err => {
+        console.error("Failed to load WASM game:", err);
+        const loading = document.getElementById("loading");
+        if (loading) {
+          loading.innerHTML = "<p style='color: #ff6b6b;'>Σφάλμα φόρτωσης παιχνιδιού.<br>Παρακαλώ ανανεώστε τη σελίδα.</p>";
+        }
+      });
+  </script>
+</body>
+</html>
