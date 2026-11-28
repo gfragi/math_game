@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "olohmero-10441"
-  }
+    "default": "mikroi-mathimatikoi"
+  },
+  "targets": {},
+  "etags": {}
 }
