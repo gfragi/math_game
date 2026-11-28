@@ -1,0 +1,11 @@
+# Compiled binaries (rebuild with play_mac.sh / play_web.sh)
+math_game
+web_server
+web/game.wasm
+
+# Firebase
+.firebase/
+*.log
+
+# OS
+.DS_Store
