@@ -20,6 +20,7 @@ type Theme struct {
 	ItemColor        color.RGBA
 	ItemSecondary    color.RGBA
 	TextColor        color.RGBA
+	RequiredStars    int // 0 = open by default, 10 = unlockable
 }
 
 var Themes = map[ThemeID]*Theme{
@@ -41,6 +42,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{211, 84, 0, 255},
 		ItemSecondary:    color.RGBA{142, 68, 173, 255},
 		TextColor:        color.RGBA{28, 40, 30, 255},
+		RequiredStars:    0,
 	},
 	ThemeSpace: {
 		ID:               ThemeSpace,
@@ -60,6 +62,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{255, 220, 40, 255},
 		ItemSecondary:    color.RGBA{0, 230, 255, 255},
 		TextColor:        color.RGBA{245, 248, 255, 255},
+		RequiredStars:    0,
 	},
 	ThemeBakery: {
 		ID:               ThemeBakery,
@@ -79,5 +82,6 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{255, 105, 180, 255},
 		ItemSecondary:    color.RGBA{52, 190, 180, 255},
 		TextColor:        color.RGBA{50, 30, 40, 255},
+		RequiredStars:    10, // Requires 10 stars to unlock!
 	},
 }

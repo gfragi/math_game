@@ -121,6 +121,13 @@ func (r *Renderer) DrawRetryIcon(screen *ebiten.Image, cx, cy, size float64, clr
 	r.DrawPlayTriangle(screen, cx+size*0.75, cy, size*0.45, clr)
 }
 
+// DrawLockIcon renders a clean padlock shape
+func (r *Renderer) DrawLockIcon(screen *ebiten.Image, cx, cy, size float64, clr color.RGBA) {
+	vector.StrokeCircle(screen, float32(cx), float32(cy-size*0.4), float32(size*0.5), 3, clr, true)
+	vector.DrawFilledRect(screen, float32(cx-size*0.7), float32(cy-size*0.2), float32(size*1.4), float32(size*1.1), clr, true)
+	vector.DrawFilledCircle(screen, float32(cx), float32(cy+size*0.2), float32(size*0.22), color.RGBA{255, 255, 255, 255}, true)
+}
+
 // DrawNextIcon draws a double chevron >>
 func (r *Renderer) DrawNextIcon(screen *ebiten.Image, cx, cy, size float64, clr color.RGBA) {
 	r.DrawPlayTriangle(screen, cx-size*0.3, cy, size*0.55, clr)
