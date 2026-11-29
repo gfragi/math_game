@@ -31,6 +31,7 @@ const (
 	StateLevelSelect
 	StatePlaying
 	StateRoundSuccess
+	StateHelp
 )
 
 type CountItem struct {

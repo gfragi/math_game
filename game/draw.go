@@ -95,6 +95,20 @@ func fillPoly(screen *ebiten.Image, clr color.RGBA, pts ...float64) {
 	screen.DrawTriangles(vs, is, emptySubImage, nil)
 }
 
+// DrawGem draws the blue diamond used as the world-unlock currency.
+func (r *Renderer) DrawGem(screen *ebiten.Image, cx, cy, radius float64) {
+	edge := color.RGBA{40, 100, 180, 255}
+	fillPoly(screen, edge,
+		cx-radius*0.95, cy-radius*0.3, cx-radius*0.52, cy-radius*0.8,
+		cx+radius*0.52, cy-radius*0.8, cx+radius*0.95, cy-radius*0.3, cx, cy+radius*0.95)
+	fillPoly(screen, color.RGBA{110, 195, 250, 255},
+		cx-radius*0.8, cy-radius*0.28, cx-radius*0.45, cy-radius*0.68,
+		cx+radius*0.45, cy-radius*0.68, cx+radius*0.8, cy-radius*0.28, cx, cy+radius*0.78)
+	fillPoly(screen, color.RGBA{190, 235, 255, 255},
+		cx-radius*0.45, cy-radius*0.68, cx+radius*0.45, cy-radius*0.68, cx, cy-radius*0.28)
+	vector.StrokeLine(screen, float32(cx-radius*0.8), float32(cy-radius*0.28), float32(cx+radius*0.8), float32(cy-radius*0.28), 1.5, edge, true)
+}
+
 // DrawHomeIcon draws a cute house shape
 func (r *Renderer) DrawHomeIcon(screen *ebiten.Image, cx, cy, size float64, clr color.RGBA) {
 	var path vector.Path
@@ -201,7 +215,7 @@ func (r *Renderer) DrawTenFrame(screen *ebiten.Image, startX, startY float64, fi
 	}
 }
 
-// DrawItem renders thematic items (Acorn, Star, Cupcake, Egg, Coin, Gem)
+// DrawItem renders thematic items (Acorn, Star, Cupcake, Egg, Coin, Flower)
 func (r *Renderer) DrawItem(screen *ebiten.Image, cx, cy, radius float64, theme *Theme, labelNum int, showBadge bool) {
 	switch theme.ID {
 	case ThemeForest:
@@ -257,19 +271,17 @@ func (r *Renderer) DrawItem(screen *ebiten.Image, cx, cy, radius float64, theme 
 		vector.DrawFilledCircle(screen, float32(cx-radius*0.4), float32(cy-radius*0.4), float32(radius*0.13), color.RGBA{255, 255, 255, 200}, true)
 
 	case ThemeUnicorn:
-		// Rainbow gem (cut diamond)
-		edge := color.RGBA{60, 120, 190, 255}
-		fillPoly(screen, edge,
-			cx-radius*0.85, cy-radius*0.28, cx-radius*0.46, cy-radius*0.72,
-			cx+radius*0.46, cy-radius*0.72, cx+radius*0.85, cy-radius*0.28, cx, cy+radius*0.88)
-		fillPoly(screen, theme.ItemColor,
-			cx-radius*0.75, cy-radius*0.26, cx-radius*0.41, cy-radius*0.63,
-			cx+radius*0.41, cy-radius*0.63, cx+radius*0.75, cy-radius*0.26, cx, cy+radius*0.75)
-		// Pink top facet
-		fillPoly(screen, theme.ItemSecondary,
-			cx-radius*0.41, cy-radius*0.63, cx+radius*0.41, cy-radius*0.63, cx, cy-radius*0.26)
-		vector.StrokeLine(screen, float32(cx-radius*0.75), float32(cy-radius*0.26), float32(cx+radius*0.75), float32(cy-radius*0.26), 2, edge, true)
-		vector.DrawFilledCircle(screen, float32(cx-radius*0.3), float32(cy-radius*0.05), float32(radius*0.12), color.RGBA{255, 255, 255, 220}, true)
+		// Magic flower: five petals around a golden centre
+		for i := 0; i < 5; i++ {
+			a := float64(i)*2*math.Pi/5 - math.Pi/2
+			px := cx + math.Cos(a)*radius*0.45
+			py := cy + math.Sin(a)*radius*0.45
+			vector.DrawFilledCircle(screen, float32(px), float32(py), float32(radius*0.36), theme.ItemSecondary, true)
+			vector.StrokeCircle(screen, float32(px), float32(py), float32(radius*0.36), 1.5, color.RGBA{200, 80, 160, 255}, true)
+		}
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(radius*0.3), color.RGBA{255, 210, 60, 255}, true)
+		vector.StrokeCircle(screen, float32(cx), float32(cy), float32(radius*0.3), 1.5, color.RGBA{220, 160, 20, 255}, true)
+		vector.DrawFilledCircle(screen, float32(cx-radius*0.08), float32(cy-radius*0.08), float32(radius*0.08), color.RGBA{255, 255, 255, 220}, true)
 	}
 
 	if showBadge && labelNum > 0 {

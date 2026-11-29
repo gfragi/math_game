@@ -23,7 +23,7 @@ type Theme struct {
 	ItemColor        color.RGBA
 	ItemSecondary    color.RGBA
 	TextColor        color.RGBA
-	RequiredStars    int // total stars needed to unlock (0 = open from the start)
+	RequiredDiamonds int // diamonds needed to unlock (0 = open from the start)
 }
 
 var Themes = map[ThemeID]*Theme{
@@ -45,7 +45,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{211, 84, 0, 255},
 		ItemSecondary:    color.RGBA{142, 68, 173, 255},
 		TextColor:        color.RGBA{28, 40, 30, 255},
-		RequiredStars:    0,
+		RequiredDiamonds: 0,
 	},
 	ThemeSpace: {
 		ID:               ThemeSpace,
@@ -65,7 +65,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{255, 220, 40, 255},
 		ItemSecondary:    color.RGBA{0, 230, 255, 255},
 		TextColor:        color.RGBA{245, 248, 255, 255},
-		RequiredStars:    0,
+		RequiredDiamonds: 0,
 	},
 	ThemeBakery: {
 		ID:               ThemeBakery,
@@ -85,7 +85,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{255, 105, 180, 255},
 		ItemSecondary:    color.RGBA{52, 190, 180, 255},
 		TextColor:        color.RGBA{50, 30, 40, 255},
-		RequiredStars:    10, // Requires 10 stars to unlock!
+		RequiredDiamonds: 10,
 	},
 	ThemeDino: {
 		ID:               ThemeDino,
@@ -105,7 +105,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{250, 240, 210, 255},
 		ItemSecondary:    color.RGBA{90, 170, 70, 255},
 		TextColor:        color.RGBA{30, 45, 25, 255},
-		RequiredStars:    15,
+		RequiredDiamonds: 25,
 	},
 	ThemePirate: {
 		ID:               ThemePirate,
@@ -125,7 +125,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{250, 200, 40, 255},
 		ItemSecondary:    color.RGBA{190, 140, 20, 255},
 		TextColor:        color.RGBA{30, 40, 60, 255},
-		RequiredStars:    20,
+		RequiredDiamonds: 45,
 	},
 	ThemeUnicorn: {
 		ID:               ThemeUnicorn,
@@ -133,9 +133,9 @@ var Themes = map[ThemeID]*Theme{
 		TitleLine1:       "Η Χώρα των",
 		TitleLine2:       "Μονόκερων",
 		MascotName:       "Μονόκερος Λάμψη",
-		MascotDesc:       "Μαζεύουμε μαγικά διαμαντάκια του ουράνιου τόξου!",
-		ItemNameSingular: "διαμαντάκι",
-		ItemNamePlural:   "διαμαντάκια",
+		MascotDesc:       "Μαζεύουμε μαγικά λουλουδάκια στο λιβάδι!",
+		ItemNameSingular: "λουλουδάκι",
+		ItemNamePlural:   "λουλουδάκια",
 		BgColor:          color.RGBA{248, 240, 255, 255},
 		BannerColor:      color.RGBA{230, 210, 250, 255},
 		CardBg:           color.RGBA{255, 255, 255, 255},
@@ -145,7 +145,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{120, 200, 250, 255},
 		ItemSecondary:    color.RGBA{240, 130, 200, 255},
 		TextColor:        color.RGBA{50, 30, 70, 255},
-		RequiredStars:    25,
+		RequiredDiamonds: 70,
 	},
 }
 

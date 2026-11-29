@@ -70,33 +70,52 @@ func TestPlayedLevelsStayOpenForOldSaves(t *testing.T) {
 	}
 }
 
-func TestWorldsUnlockByTotalStars(t *testing.T) {
-	g := newTestGame(t, map[int]int{0: 5, 1: 5, 2: 4})
-	if g.saveData.TotalStars != 14 {
-		t.Fatalf("setup: total = %d", g.saveData.TotalStars)
+func TestDiamondsAddUpOnReplays(t *testing.T) {
+	g := newTestGame(t, nil)
+	finishRound(g, ModeCount, 5)
+	finishRound(g, ModeCount, 5) // same level again: best score unchanged...
+	if g.saveData.TotalStars != 5 {
+		t.Fatalf("best-score total should stay 5, got %d", g.saveData.TotalStars)
 	}
-	if !g.isThemeUnlocked(Themes[ThemeBakery]) || g.isThemeUnlocked(Themes[ThemeDino]) {
-		t.Fatal("14 stars: Bakery open, Dino locked")
-	}
-
-	finishRound(g, ModeBondsAll, 5) // 15 stars
-	if g.justUnlocked != Themes[ThemeDino] {
-		t.Fatalf("crossing 15 must announce Dino, got %v", g.justUnlocked)
+	if g.saveData.Diamonds != 10 || g.lastDiamonds != 5 {
+		t.Fatalf("...but diamonds must keep adding up: got %d (last %d)", g.saveData.Diamonds, g.lastDiamonds)
 	}
 
-	finishRound(g, ModeFillTen, 5) // 20 stars
-	if g.justUnlocked != Themes[ThemePirate] {
-		t.Fatalf("crossing 20 must announce Pirates, got %v", g.justUnlocked)
+	// Silver stars count for levels but give no diamonds
+	g.mode = ModeCount
+	g.totalGoldStars, g.totalSilverStars = 1, 3
+	g.onRoundComplete()
+	if g.saveData.Diamonds != 11 {
+		t.Fatalf("only gold stars give diamonds, got %d", g.saveData.Diamonds)
 	}
+}
 
-	finishRound(g, ModeCompare, 4) // 24 stars
-	if g.justUnlocked != nil || g.isThemeUnlocked(Themes[ThemeUnicorn]) {
-		t.Fatal("24 stars must not open the Unicorn world")
+func TestWorldsUnlockByDiamonds(t *testing.T) {
+	g := newTestGame(t, nil)
+	want := []struct {
+		diamonds int
+		world    ThemeID
+	}{{10, ThemeBakery}, {25, ThemeDino}, {45, ThemePirate}, {70, ThemeUnicorn}}
+
+	for _, w := range want {
+		for g.saveData.Diamonds+5 < w.diamonds {
+			finishRound(g, ModeCount, 5)
+			if g.justUnlocked != nil && g.justUnlocked.RequiredDiamonds >= w.diamonds {
+				t.Fatalf("%v unlocked early at %d diamonds", g.justUnlocked.Name, g.saveData.Diamonds)
+			}
+		}
+		// Land exactly on the threshold
+		finishRound(g, ModeCount, w.diamonds-g.saveData.Diamonds)
+		if g.justUnlocked != Themes[w.world] {
+			t.Fatalf("at %d diamonds expected %s, got %v", g.saveData.Diamonds, Themes[w.world].Name, g.justUnlocked)
+		}
 	}
+}
 
-	finishRound(g, ModeCompare, 5) // 25 stars
-	if g.justUnlocked != Themes[ThemeUnicorn] {
-		t.Fatalf("25 stars must announce the Unicorn world, got %v", g.justUnlocked)
+func TestOldSaveGetsDiamondsFromStars(t *testing.T) {
+	old := normalizeSave(SaveData{TotalStars: 18})
+	if old.Diamonds != 18 || old.LevelHighScores == nil {
+		t.Fatalf("old save not migrated: %+v", old)
 	}
 }
 

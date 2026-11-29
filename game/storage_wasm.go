@@ -29,10 +29,7 @@ func LoadSave() SaveData {
 	if err := json.Unmarshal([]byte(str), &save); err != nil {
 		return DefaultSaveData()
 	}
-	if save.LevelHighScores == nil {
-		save.LevelHighScores = make(map[int]int)
-	}
-	return save
+	return normalizeSave(save)
 }
 
 func SaveGame(save SaveData) {

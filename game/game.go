@@ -58,7 +58,7 @@ type Button struct {
 	Tag        int
 }
 
-func (b *Button) Contains(px, py float64) bool {
+func (b Button) Contains(px, py float64) bool {
 	return px >= b.X && px <= b.X+b.W && py >= b.Y && py <= b.Y+b.H
 }
 
@@ -78,8 +78,10 @@ type Game struct {
 
 	// Persistence / Save data
 	saveData          SaveData
-	justUnlocked      *Theme // world unlocked by the round that just finished
-	justUnlockedLevel bool   // next level unlocked by the round that just finished
+	justUnlocked      *Theme    // world unlocked by the round that just finished
+	justUnlockedLevel bool      // next level unlocked by the round that just finished
+	lastDiamonds      int       // diamonds earned in the round that just finished
+	prevState         GameState // screen to return to when the help overlay closes
 	lockHintTimer     int
 	lockHintMsg       string
 
@@ -94,6 +96,7 @@ type Game struct {
 	// Navigation buttons
 	btnHome    Button
 	btnTheme   Button
+	btnHelp    Button
 	btnReplay  Button
 	btnLevels  Button
 	btnNextLvl Button
@@ -120,6 +123,7 @@ func NewGame() (*Game, error) {
 		wobbleBtnIdx: -1,
 		btnHome:      Button{X: 25, Y: 18, W: 135, H: 48, Label: "Επίπεδα"},
 		btnTheme:     Button{X: 175, Y: 18, W: 130, H: 48, Label: "Κόσμοι"},
+		btnHelp:      Button{X: 320, Y: 18, W: 60, H: 48, Label: "?"},
 	}
 
 	btnW := 88.0
@@ -148,7 +152,7 @@ func (g *Game) isThemeUnlocked(th *Theme) bool {
 	if th.ID == ThemeBakery && g.saveData.BakeryUnlocked {
 		return true // older saves stored the Bakery unlock separately
 	}
-	return g.saveData.TotalStars >= th.RequiredStars
+	return g.saveData.Diamonds >= th.RequiredDiamonds
 }
 
 // isLevelUnlocked: Level 1 is always open; a later level opens once the
@@ -201,7 +205,11 @@ func (g *Game) onRoundComplete() {
 		total += s
 	}
 	g.saveData.TotalStars = total
-	if g.saveData.TotalStars >= Themes[ThemeBakery].RequiredStars {
+
+	// Every gold star is a diamond, and diamonds always add up (replays too)
+	g.lastDiamonds = g.totalGoldStars
+	g.saveData.Diamonds += g.totalGoldStars
+	if g.saveData.Diamonds >= Themes[ThemeBakery].RequiredDiamonds {
 		g.saveData.BakeryUnlocked = true
 	}
 
@@ -263,6 +271,20 @@ func (g *Game) Update() error {
 		}
 	}
 
+	if g.state == StateHelp {
+		if clicked {
+			g.audio.PlayClick()
+			g.state = g.prevState
+		}
+		return nil
+	}
+	if clicked && g.helpButtonVisible() && g.helpButton().Contains(fmx, fmy) {
+		g.audio.PlayClick()
+		g.prevState = g.state
+		g.state = StateHelp
+		return nil
+	}
+
 	if clicked && g.state != StateThemeSelect {
 		if g.btnHome.Contains(fmx, fmy) {
 			g.audio.PlayClick()
@@ -301,9 +323,9 @@ func (g *Game) updateThemeSelect(mx, my float64, clicked bool) {
 		}
 		if !g.isThemeUnlocked(th) {
 			g.audio.PlayWrong()
-			needed := th.RequiredStars - g.saveData.TotalStars
+			needed := th.RequiredDiamonds - g.saveData.Diamonds
 			g.lockHintTimer = 180
-			g.lockHintMsg = fmt.Sprintf("Χρειάζεσαι ακόμα %d αστέρια για «%s»!", needed, th.Name)
+			g.lockHintMsg = fmt.Sprintf("Χρειάζεσαι ακόμα %d διαμάντια για «%s»!", needed, th.Name)
 			return
 		}
 		g.audio.PlayClick()
@@ -511,6 +533,16 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.drawPlaying(screen)
 	case StateRoundSuccess:
 		g.drawRoundSuccess(screen)
+	case StateHelp:
+		switch g.prevState {
+		case StateThemeSelect:
+			g.drawThemeSelect(screen)
+		case StateLevelSelect:
+			g.drawLevelSelect(screen)
+		case StatePlaying:
+			g.drawPlaying(screen)
+		}
+		g.drawHelp(screen)
 	}
 
 	for _, p := range g.particles {
@@ -535,6 +567,7 @@ func (g *Game) drawTopBar(screen *ebiten.Image) {
 
 	g.drawNavButton(screen, g.btnHome, "list", g.theme.PrimaryColor, hHome)
 	g.drawNavButton(screen, g.btnTheme, "palette", g.theme.PrimaryColor, hTheme)
+	g.drawHelpButton(screen, g.btnHelp, g.theme.PrimaryColor)
 
 	g.renderer.DrawText(screen, g.theme.Name, ScreenWidth/2, 25, "large", g.theme.PrimaryColor, text.AlignCenter)
 
@@ -569,15 +602,16 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 	g.renderer.DrawText(screen, "Μικροί Μαθηματικοί", ScreenWidth/2, 45, "title", color.RGBA{30, 70, 150, 255}, text.AlignCenter)
 	g.renderer.DrawText(screen, "Διάλεξε τον κόσμο που θέλεις να παίξεις:", ScreenWidth/2, 100, "large", color.RGBA{70, 70, 90, 255}, text.AlignCenter)
 
-	// Total Stars Badge / Piggy-bank in center
-	starPillW := 260.0
-	starPillH := 38.0
-	starPillX := (float64(ScreenWidth) - starPillW) / 2.0
-	starPillY := 142.0
-	vector.DrawFilledRect(screen, float32(starPillX), float32(starPillY), float32(starPillW), float32(starPillH), color.RGBA{255, 250, 230, 255}, true)
-	vector.StrokeRect(screen, float32(starPillX), float32(starPillY), float32(starPillW), float32(starPillH), 2, color.RGBA{240, 180, 20, 255}, true)
-	g.renderer.DrawStar(screen, starPillX+26, starPillY+19, 11, color.RGBA{255, 200, 0, 255})
-	g.renderer.DrawText(screen, fmt.Sprintf("Σύνολο: %d Αστέρια", g.saveData.TotalStars), starPillX+starPillW/2+10, starPillY+8, "medium", color.RGBA{140, 100, 10, 255}, text.AlignCenter)
+	// Diamond badge: the currency that opens worlds
+	pillW, pillH := 260.0, 38.0
+	pillX := (float64(ScreenWidth) - pillW) / 2.0
+	pillY := 142.0
+	vector.DrawFilledRect(screen, float32(pillX), float32(pillY), float32(pillW), float32(pillH), color.RGBA{232, 245, 255, 255}, true)
+	vector.StrokeRect(screen, float32(pillX), float32(pillY), float32(pillW), float32(pillH), 2, color.RGBA{60, 140, 220, 255}, true)
+	g.renderer.DrawGem(screen, pillX+28, pillY+19, 13)
+	g.renderer.DrawText(screen, fmt.Sprintf("Διαμάντια: %d", g.saveData.Diamonds), pillX+pillW/2+12, pillY+8, "medium", color.RGBA{30, 80, 150, 255}, text.AlignCenter)
+
+	g.drawHelpButton(screen, g.helpButton(), color.RGBA{30, 70, 150, 255})
 
 	mx, my := ebiten.CursorPosition()
 
@@ -631,9 +665,10 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 		} else {
 			vector.DrawFilledRect(screen, float32(px), float32(py), float32(pillW), float32(pillH), color.RGBA{235, 228, 232, 255}, true)
 			vector.StrokeRect(screen, float32(px), float32(py), float32(pillW), float32(pillH), 3, color.RGBA{180, 150, 165, 255}, true)
-			g.renderer.DrawLockIcon(screen, px+26, py+pillH/2, 10, color.RGBA{150, 110, 130, 255})
-			lockText := fmt.Sprintf("%d/%d Αστέρια", g.saveData.TotalStars, th.RequiredStars)
-			g.renderer.DrawText(screen, lockText, px+pillW/2+14, py+12, "small", color.RGBA{130, 90, 110, 255}, text.AlignCenter)
+			g.renderer.DrawLockIcon(screen, px+24, py+pillH/2, 10, color.RGBA{150, 110, 130, 255})
+			lockText := fmt.Sprintf("%d/%d", g.saveData.Diamonds, th.RequiredDiamonds)
+			g.renderer.DrawText(screen, lockText, px+pillW/2+4, py+11, "medium", color.RGBA{130, 90, 110, 255}, text.AlignCenter)
+			g.renderer.DrawGem(screen, px+pillW-30, py+pillH/2, 12)
 		}
 	}
 
@@ -683,7 +718,7 @@ func (g *Game) drawLevelSelect(screen *ebiten.Image) {
 		g.renderer.DrawText(screen, lv.Desc, x+26, by+44, "small", descClr, text.AlignStart)
 
 		if !unlocked {
-			g.renderer.DrawText(screen, fmt.Sprintf("Θέλει %d/5 στο προηγούμενο", LevelPassStars), x+cardW-60, by+30, "small", greyText, text.AlignEnd)
+			g.renderer.DrawText(screen, fmt.Sprintf("Θέλει %d/5", LevelPassStars), x+cardW-60, by+28, "medium", greyText, text.AlignEnd)
 			g.renderer.DrawLockIcon(screen, x+cardW-34, by+cardH/2, 11, color.RGBA{150, 110, 130, 255})
 			continue
 		}
@@ -882,7 +917,12 @@ func (g *Game) drawRoundSuccess(screen *ebiten.Image) {
 	}
 
 	g.renderer.DrawText(screen, "Χρυσό = Σωστό με την 1η  |  Ασημένιο = Σωστό με τη 2η", px+popupW/2, py+308, "small", color.RGBA{120, 130, 140, 255}, text.AlignCenter)
-	g.renderer.DrawText(screen, fmt.Sprintf("Σύνολο Αστεριών στον Κουμπαρά: %d", g.saveData.TotalStars), px+popupW/2, py+342, "medium", color.RGBA{60, 60, 80, 255}, text.AlignCenter)
+	diamondMsg := fmt.Sprintf("+%d διαμάντια!   Σύνολο: %d", g.lastDiamonds, g.saveData.Diamonds)
+	if g.lastDiamonds == 1 {
+		diamondMsg = fmt.Sprintf("+1 διαμάντι!   Σύνολο: %d", g.saveData.Diamonds)
+	}
+	g.renderer.DrawGem(screen, px+popupW/2-170, py+354, 13)
+	g.renderer.DrawText(screen, diamondMsg, px+popupW/2+10, py+342, "medium", color.RGBA{30, 80, 150, 255}, text.AlignCenter)
 
 	mx, my := ebiten.CursorPosition()
 	hReplay := g.btnReplay.Contains(float64(mx), float64(my))
@@ -936,4 +976,81 @@ func (g *Game) drawActionButton(screen *ebiten.Image, btn Button, icon string, b
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 	return ScreenWidth, ScreenHeight
+}
+
+// helpButton is the "?" button: top-right on the world screen, in the top bar elsewhere.
+func (g *Game) helpButton() Button {
+	screenState := g.state
+	if screenState == StateHelp {
+		screenState = g.prevState // drawn behind the help card
+	}
+	if screenState == StateThemeSelect {
+		return Button{X: ScreenWidth - 96, Y: 24, W: 64, H: 52, Label: "?"}
+	}
+	return g.btnHelp
+}
+
+func (g *Game) helpButtonVisible() bool {
+	return g.state == StateThemeSelect || g.state == StateLevelSelect || g.state == StatePlaying
+}
+
+func (g *Game) drawHelpButton(screen *ebiten.Image, btn Button, clr color.RGBA) {
+	mx, my := ebiten.CursorPosition()
+	border := clr
+	thick := float32(3)
+	if btn.Contains(float64(mx), float64(my)) {
+		thick = 5
+		border = g.theme.AccentColor
+	}
+	vector.DrawFilledRect(screen, float32(btn.X), float32(btn.Y), float32(btn.W), float32(btn.H), color.RGBA{255, 255, 255, 255}, true)
+	vector.StrokeRect(screen, float32(btn.X), float32(btn.Y), float32(btn.W), float32(btn.H), thick, border, true)
+	g.renderer.DrawText(screen, "?", btn.X+btn.W/2, btn.Y+btn.H/2-21, "title", border, text.AlignCenter)
+}
+
+// drawHelp shows the short "how it works" card for children and parents.
+func (g *Game) drawHelp(screen *ebiten.Image) {
+	vector.DrawFilledRect(screen, 0, 0, ScreenWidth, ScreenHeight, color.RGBA{0, 0, 0, 140}, true)
+
+	w, h := 940.0, 520.0
+	x := (float64(ScreenWidth) - w) / 2
+	y := (float64(ScreenHeight) - h) / 2
+	ink := color.RGBA{40, 45, 70, 255}
+	blue := color.RGBA{30, 70, 150, 255}
+	vector.DrawFilledRect(screen, float32(x), float32(y), float32(w), float32(h), color.RGBA{255, 255, 255, 255}, true)
+	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 6, blue, true)
+
+	g.renderer.DrawText(screen, "Πώς παίζουμε;", x+w/2, y+24, "title", blue, text.AlignCenter)
+
+	iconX := x + 70
+	textX := x + 110
+	rowY := y + 110
+	row := func(i int) float64 { return rowY + float64(i)*66 }
+
+	g.renderer.DrawStar(screen, iconX, row(0)+13, 15, color.RGBA{255, 205, 0, 255})
+	g.renderer.DrawText(screen, "Χρυσό αστέρι: σωστή απάντηση με την 1η προσπάθεια.", textX, row(0), "medium", ink, text.AlignStart)
+
+	g.renderer.DrawStar(screen, iconX, row(1)+13, 15, color.RGBA{185, 205, 225, 255})
+	g.renderer.DrawText(screen, "Ασημένιο αστέρι: σωστή απάντηση με τη 2η προσπάθεια.", textX, row(1), "medium", ink, text.AlignStart)
+
+	g.renderer.DrawLockIcon(screen, iconX, row(2)+15, 13, color.RGBA{150, 110, 130, 255})
+	g.renderer.DrawText(screen, fmt.Sprintf("Μάζεψε %d από τα 5 αστέρια για να ανοίξει το επόμενο επίπεδο.", LevelPassStars), textX, row(2), "medium", ink, text.AlignStart)
+
+	g.renderer.DrawGem(screen, iconX, row(3)+13, 17)
+	g.renderer.DrawText(screen, "Κάθε χρυσό αστέρι σου δίνει 1 διαμάντι. Τα διαμάντια", textX, row(3)-10, "medium", ink, text.AlignStart)
+	g.renderer.DrawText(screen, "μαζεύονται πάντα, ακόμα κι όταν ξαναπαίζεις ένα επίπεδο!", textX, row(3)+18, "medium", ink, text.AlignStart)
+
+	g.renderer.DrawPaletteIcon(screen, iconX, row(4)+20, 14, blue)
+	worlds := ""
+	for _, id := range ThemeOrder {
+		if th := Themes[id]; th.RequiredDiamonds > 0 {
+			if worlds != "" {
+				worlds += " · "
+			}
+			worlds += fmt.Sprintf("%s %d", th.TitleLine2, th.RequiredDiamonds)
+		}
+	}
+	g.renderer.DrawText(screen, "Με τα διαμάντια ανοίγουν νέοι κόσμοι:", textX, row(4)+4, "medium", ink, text.AlignStart)
+	g.renderer.DrawText(screen, worlds, textX, row(4)+34, "small", blue, text.AlignStart)
+
+	g.renderer.DrawText(screen, "Πάτησε οπουδήποτε για να συνεχίσεις", x+w/2, y+h-40, "small", color.RGBA{120, 125, 140, 255}, text.AlignCenter)
 }
