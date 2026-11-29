@@ -8,6 +8,9 @@ const (
 	ThemeForest ThemeID = iota
 	ThemeSpace
 	ThemeBakery
+	ThemeDino
+	ThemePirate
+	ThemeUnicorn
 )
 
 type GameMode int
@@ -18,6 +21,7 @@ const (
 	ModeBondsAll
 	ModeFillTen
 	ModeCompare
+	NumModes // number of levels; keep last
 )
 
 type GameState int

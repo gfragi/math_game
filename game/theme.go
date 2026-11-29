@@ -1,6 +1,9 @@
 package game
 
-import "image/color"
+import (
+	"fmt"
+	"image/color"
+)
 
 type Theme struct {
 	ID               ThemeID
@@ -20,7 +23,7 @@ type Theme struct {
 	ItemColor        color.RGBA
 	ItemSecondary    color.RGBA
 	TextColor        color.RGBA
-	RequiredStars    int // 0 = open by default, 10 = unlockable
+	RequiredStars    int // total stars needed to unlock (0 = open from the start)
 }
 
 var Themes = map[ThemeID]*Theme{
@@ -84,4 +87,75 @@ var Themes = map[ThemeID]*Theme{
 		TextColor:        color.RGBA{50, 30, 40, 255},
 		RequiredStars:    10, // Requires 10 stars to unlock!
 	},
+	ThemeDino: {
+		ID:               ThemeDino,
+		Name:             "Η Κοιλάδα των Δεινοσαύρων",
+		TitleLine1:       "Η Κοιλάδα των",
+		TitleLine2:       "Δεινοσαύρων",
+		MascotName:       "Μικρός Ρεξ",
+		MascotDesc:       "Μαζεύουμε πολύχρωμα αυγά δεινοσαύρων!",
+		ItemNameSingular: "αυγό",
+		ItemNamePlural:   "αυγά",
+		BgColor:          color.RGBA{236, 246, 226, 255},
+		BannerColor:      color.RGBA{196, 228, 170, 255},
+		CardBg:           color.RGBA{255, 255, 255, 255},
+		CardBorder:       color.RGBA{56, 128, 48, 255},
+		PrimaryColor:     color.RGBA{56, 128, 48, 255},
+		AccentColor:      color.RGBA{230, 110, 30, 255},
+		ItemColor:        color.RGBA{250, 240, 210, 255},
+		ItemSecondary:    color.RGBA{90, 170, 70, 255},
+		TextColor:        color.RGBA{30, 45, 25, 255},
+		RequiredStars:    15,
+	},
+	ThemePirate: {
+		ID:               ThemePirate,
+		Name:             "Το Νησί των Πειρατών",
+		TitleLine1:       "Το Νησί των",
+		TitleLine2:       "Πειρατών",
+		MascotName:       "Καπετάνισσα Πόλι",
+		MascotDesc:       "Γεμίζουμε το σεντούκι με χρυσά νομίσματα!",
+		ItemNameSingular: "νόμισμα",
+		ItemNamePlural:   "νομίσματα",
+		BgColor:          color.RGBA{252, 244, 222, 255},
+		BannerColor:      color.RGBA{170, 220, 240, 255},
+		CardBg:           color.RGBA{255, 255, 255, 255},
+		CardBorder:       color.RGBA{20, 100, 160, 255},
+		PrimaryColor:     color.RGBA{20, 100, 160, 255},
+		AccentColor:      color.RGBA{200, 50, 40, 255},
+		ItemColor:        color.RGBA{250, 200, 40, 255},
+		ItemSecondary:    color.RGBA{190, 140, 20, 255},
+		TextColor:        color.RGBA{30, 40, 60, 255},
+		RequiredStars:    20,
+	},
+	ThemeUnicorn: {
+		ID:               ThemeUnicorn,
+		Name:             "Η Χώρα των Μονόκερων",
+		TitleLine1:       "Η Χώρα των",
+		TitleLine2:       "Μονόκερων",
+		MascotName:       "Μονόκερος Λάμψη",
+		MascotDesc:       "Μαζεύουμε μαγικά διαμαντάκια του ουράνιου τόξου!",
+		ItemNameSingular: "διαμαντάκι",
+		ItemNamePlural:   "διαμαντάκια",
+		BgColor:          color.RGBA{248, 240, 255, 255},
+		BannerColor:      color.RGBA{230, 210, 250, 255},
+		CardBg:           color.RGBA{255, 255, 255, 255},
+		CardBorder:       color.RGBA{140, 80, 200, 255},
+		PrimaryColor:     color.RGBA{140, 80, 200, 255},
+		AccentColor:      color.RGBA{240, 90, 170, 255},
+		ItemColor:        color.RGBA{120, 200, 250, 255},
+		ItemSecondary:    color.RGBA{240, 130, 200, 255},
+		TextColor:        color.RGBA{50, 30, 70, 255},
+		RequiredStars:    25,
+	},
+}
+
+// ThemeOrder is the order worlds appear on the world-select screen.
+var ThemeOrder = []ThemeID{ThemeForest, ThemeSpace, ThemeBakery, ThemeDino, ThemePirate, ThemeUnicorn}
+
+// ItemCount returns e.g. "1 νόμισμα" or "7 νομίσματα".
+func (t *Theme) ItemCount(n int) string {
+	if n == 1 {
+		return "1 " + t.ItemNameSingular
+	}
+	return fmt.Sprintf("%d %s", n, t.ItemNamePlural)
 }

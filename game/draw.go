@@ -77,6 +77,24 @@ func (r *Renderer) DrawPlayTriangle(screen *ebiten.Image, cx, cy, size float64, 
 	screen.DrawTriangles(vs, is, emptySubImage, nil)
 }
 
+// fillPoly fills a closed polygon given as x,y pairs.
+func fillPoly(screen *ebiten.Image, clr color.RGBA, pts ...float64) {
+	var path vector.Path
+	path.MoveTo(float32(pts[0]), float32(pts[1]))
+	for i := 2; i+1 < len(pts); i += 2 {
+		path.LineTo(float32(pts[i]), float32(pts[i+1]))
+	}
+	path.Close()
+	vs, is := path.AppendVerticesAndIndicesForFilling(nil, nil)
+	for i := range vs {
+		vs[i].ColorR = float32(clr.R) / 255
+		vs[i].ColorG = float32(clr.G) / 255
+		vs[i].ColorB = float32(clr.B) / 255
+		vs[i].ColorA = float32(clr.A) / 255
+	}
+	screen.DrawTriangles(vs, is, emptySubImage, nil)
+}
+
 // DrawHomeIcon draws a cute house shape
 func (r *Renderer) DrawHomeIcon(screen *ebiten.Image, cx, cy, size float64, clr color.RGBA) {
 	var path vector.Path
@@ -183,7 +201,7 @@ func (r *Renderer) DrawTenFrame(screen *ebiten.Image, startX, startY float64, fi
 	}
 }
 
-// DrawItem renders thematic items (Acorn, Star, Cupcake)
+// DrawItem renders thematic items (Acorn, Star, Cupcake, Egg, Coin, Gem)
 func (r *Renderer) DrawItem(screen *ebiten.Image, cx, cy, radius float64, theme *Theme, labelNum int, showBadge bool) {
 	switch theme.ID {
 	case ThemeForest:
@@ -215,6 +233,43 @@ func (r *Renderer) DrawItem(screen *ebiten.Image, cx, cy, radius float64, theme 
 		// Sprinkles
 		vector.DrawFilledCircle(screen, float32(cx-radius*0.3), float32(cy-radius*0.1), 3, color.RGBA{255, 255, 255, 255}, true)
 		vector.DrawFilledCircle(screen, float32(cx+radius*0.3), float32(cy-radius*0.15), 3, color.RGBA{50, 205, 50, 255}, true)
+
+	case ThemeDino:
+		// Dinosaur egg: two stacked circles make an egg shape, outlined then filled
+		outline := color.RGBA{170, 150, 110, 255}
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy+radius*0.18), float32(radius*0.74), outline, true)
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy-radius*0.2), float32(radius*0.62), outline, true)
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy+radius*0.18), float32(radius*0.7), theme.ItemColor, true)
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy-radius*0.2), float32(radius*0.58), theme.ItemColor, true)
+		// Green spots
+		vector.DrawFilledCircle(screen, float32(cx+radius*0.25), float32(cy-radius*0.3), float32(radius*0.16), theme.ItemSecondary, true)
+		vector.DrawFilledCircle(screen, float32(cx-radius*0.3), float32(cy+radius*0.1), float32(radius*0.13), theme.ItemSecondary, true)
+		vector.DrawFilledCircle(screen, float32(cx+radius*0.2), float32(cy+radius*0.45), float32(radius*0.12), theme.ItemSecondary, true)
+		// Gloss
+		vector.DrawFilledCircle(screen, float32(cx-radius*0.25), float32(cy-radius*0.35), float32(radius*0.12), color.RGBA{255, 255, 255, 200}, true)
+
+	case ThemePirate:
+		// Gold coin with a star stamp
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(radius*0.8), theme.ItemColor, true)
+		vector.StrokeCircle(screen, float32(cx), float32(cy), float32(radius*0.8), 3, theme.ItemSecondary, true)
+		vector.StrokeCircle(screen, float32(cx), float32(cy), float32(radius*0.58), 2, theme.ItemSecondary, true)
+		r.DrawStar(screen, cx, cy, radius*0.3, theme.ItemSecondary)
+		vector.DrawFilledCircle(screen, float32(cx-radius*0.4), float32(cy-radius*0.4), float32(radius*0.13), color.RGBA{255, 255, 255, 200}, true)
+
+	case ThemeUnicorn:
+		// Rainbow gem (cut diamond)
+		edge := color.RGBA{60, 120, 190, 255}
+		fillPoly(screen, edge,
+			cx-radius*0.85, cy-radius*0.28, cx-radius*0.46, cy-radius*0.72,
+			cx+radius*0.46, cy-radius*0.72, cx+radius*0.85, cy-radius*0.28, cx, cy+radius*0.88)
+		fillPoly(screen, theme.ItemColor,
+			cx-radius*0.75, cy-radius*0.26, cx-radius*0.41, cy-radius*0.63,
+			cx+radius*0.41, cy-radius*0.63, cx+radius*0.75, cy-radius*0.26, cx, cy+radius*0.75)
+		// Pink top facet
+		fillPoly(screen, theme.ItemSecondary,
+			cx-radius*0.41, cy-radius*0.63, cx+radius*0.41, cy-radius*0.63, cx, cy-radius*0.26)
+		vector.StrokeLine(screen, float32(cx-radius*0.75), float32(cy-radius*0.26), float32(cx+radius*0.75), float32(cy-radius*0.26), 2, edge, true)
+		vector.DrawFilledCircle(screen, float32(cx-radius*0.3), float32(cy-radius*0.05), float32(radius*0.12), color.RGBA{255, 255, 255, 220}, true)
 	}
 
 	if showBadge && labelNum > 0 {
@@ -312,6 +367,116 @@ func (r *Renderer) DrawMascot(screen *ebiten.Image, themeID ThemeID, x, y float6
 		vector.DrawFilledRect(screen, float32(x-24), float32(y+22), 48, 38, color.RGBA{255, 255, 255, 255}, true)
 		vector.StrokeRect(screen, float32(x-24), float32(y+22), 48, 38, 2, color.RGBA{233, 60, 110, 255}, true)
 		vector.DrawFilledCircle(screen, float32(x), float32(y+38), 7, color.RGBA{233, 60, 110, 255}, true)
+
+	case ThemeDino:
+		// Baby T-Rex
+		green := color.RGBA{100, 180, 80, 255}
+		dark := color.RGBA{50, 110, 40, 255}
+		spike := color.RGBA{240, 140, 40, 255}
+		// Back spikes and tail
+		fillPoly(screen, spike, x-30, y-42, x-44, y-30, x-24, y-26)
+		fillPoly(screen, spike, x-36, y-14, x-52, y-2, x-30, y+2)
+		fillPoly(screen, green, x-20, y+20, x-72, y+46, x-16, y+44)
+		// Legs
+		vector.DrawFilledRect(screen, float32(x-22), float32(y+42), 16, 18, dark, true)
+		vector.DrawFilledRect(screen, float32(x+8), float32(y+42), 16, 18, dark, true)
+		// Body + belly
+		vector.DrawFilledCircle(screen, float32(x), float32(y+20), 32, green, true)
+		vector.StrokeCircle(screen, float32(x), float32(y+20), 32, 2, dark, true)
+		vector.DrawFilledCircle(screen, float32(x+8), float32(y+24), 20, color.RGBA{215, 240, 170, 255}, true)
+		// Tiny arms
+		vector.DrawFilledCircle(screen, float32(x+30), float32(y+10), 7, green, true)
+		vector.StrokeCircle(screen, float32(x+30), float32(y+10), 7, 2, dark, true)
+		// Head + snout
+		vector.DrawFilledCircle(screen, float32(x+4), float32(y-28), 30, green, true)
+		vector.StrokeCircle(screen, float32(x+4), float32(y-28), 30, 2, dark, true)
+		vector.DrawFilledCircle(screen, float32(x+26), float32(y-18), 18, green, true)
+		vector.DrawFilledCircle(screen, float32(x+36), float32(y-22), 2.5, dark, true)
+		// Big cute eye
+		vector.DrawFilledCircle(screen, float32(x), float32(y-36), 11, color.RGBA{255, 255, 255, 255}, true)
+		vector.StrokeCircle(screen, float32(x), float32(y-36), 11, 2, dark, true)
+		vector.DrawFilledCircle(screen, float32(x+3), float32(y-35), 6, color.RGBA{30, 30, 30, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x+5), float32(y-38), 2, color.RGBA{255, 255, 255, 255}, true)
+		// Smile and cheek
+		vector.StrokeLine(screen, float32(x+18), float32(y-8), float32(x+34), float32(y-10), 3, dark, true)
+		vector.DrawFilledCircle(screen, float32(x+12), float32(y-18), 6, color.RGBA{255, 160, 160, 170}, true)
+
+	case ThemePirate:
+		// Captain Polly the parrot
+		red := color.RGBA{220, 55, 45, 255}
+		darkRed := color.RGBA{150, 30, 25, 255}
+		// Tail feathers
+		fillPoly(screen, color.RGBA{250, 200, 40, 255}, x-12, y+42, x+12, y+42, x+4, y+70, x-4, y+70)
+		fillPoly(screen, color.RGBA{40, 120, 210, 255}, x-4, y+44, x+4, y+44, x, y+72)
+		// Feet
+		vector.StrokeLine(screen, float32(x-8), float32(y+46), float32(x-12), float32(y+58), 4, color.RGBA{240, 150, 40, 255}, true)
+		vector.StrokeLine(screen, float32(x+8), float32(y+46), float32(x+12), float32(y+58), 4, color.RGBA{240, 150, 40, 255}, true)
+		// Body + wing
+		vector.DrawFilledCircle(screen, float32(x), float32(y+18), 30, red, true)
+		vector.StrokeCircle(screen, float32(x), float32(y+18), 30, 2, darkRed, true)
+		vector.DrawFilledCircle(screen, float32(x-14), float32(y+22), 19, color.RGBA{40, 120, 210, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x-14), float32(y+30), 12, color.RGBA{60, 180, 90, 255}, true)
+		// Head
+		vector.DrawFilledCircle(screen, float32(x), float32(y-22), 26, red, true)
+		vector.StrokeCircle(screen, float32(x), float32(y-22), 26, 2, darkRed, true)
+		// Beak
+		fillPoly(screen, color.RGBA{250, 200, 60, 255}, x+20, y-28, x+42, y-16, x+20, y-10)
+		fillPoly(screen, color.RGBA{60, 60, 60, 255}, x+20, y-14, x+32, y-12, x+20, y-6)
+		// Eye
+		vector.DrawFilledCircle(screen, float32(x+6), float32(y-26), 9, color.RGBA{255, 255, 255, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x+8), float32(y-26), 5, color.RGBA{30, 30, 30, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x+10), float32(y-28), 2, color.RGBA{255, 255, 255, 255}, true)
+		// Pirate hat (tricorn) with skull badge
+		black := color.RGBA{35, 35, 45, 255}
+		fillPoly(screen, black, x-36, y-40, x+36, y-40, x+24, y-66, x, y-58, x-24, y-66)
+		vector.DrawFilledRect(screen, float32(x-36), float32(y-44), 72, 6, color.RGBA{250, 200, 40, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x), float32(y-54), 6, color.RGBA{255, 255, 255, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x-2), float32(y-55), 1.5, black, true)
+		vector.DrawFilledCircle(screen, float32(x+2), float32(y-55), 1.5, black, true)
+
+	case ThemeUnicorn:
+		// Sparkle the unicorn
+		white := color.RGBA{252, 250, 255, 255}
+		edge := color.RGBA{200, 185, 225, 255}
+		rainbow := []color.RGBA{
+			{240, 80, 80, 255}, {250, 160, 50, 255}, {250, 220, 60, 255},
+			{90, 200, 110, 255}, {80, 160, 240, 255}, {160, 100, 220, 255},
+		}
+		// Rainbow tail
+		for i, c := range rainbow {
+			vector.DrawFilledCircle(screen, float32(x-38-float64(i)*3), float32(y+8+float64(i)*7), 8, c, true)
+		}
+		// Legs
+		vector.DrawFilledRect(screen, float32(x-26), float32(y+40), 13, 20, white, true)
+		vector.StrokeRect(screen, float32(x-26), float32(y+40), 13, 20, 2, edge, true)
+		vector.DrawFilledRect(screen, float32(x+4), float32(y+40), 13, 20, white, true)
+		vector.StrokeRect(screen, float32(x+4), float32(y+40), 13, 20, 2, edge, true)
+		// Body
+		vector.DrawFilledCircle(screen, float32(x-6), float32(y+22), 30, white, true)
+		vector.StrokeCircle(screen, float32(x-6), float32(y+22), 30, 2, edge, true)
+		// Rainbow mane
+		for i, c := range rainbow {
+			vector.DrawFilledCircle(screen, float32(x-14-float64(i)*1.5), float32(y-46+float64(i)*10), 10, c, true)
+		}
+		// Head + snout
+		vector.DrawFilledCircle(screen, float32(x+8), float32(y-24), 26, white, true)
+		vector.StrokeCircle(screen, float32(x+8), float32(y-24), 26, 2, edge, true)
+		vector.DrawFilledCircle(screen, float32(x+28), float32(y-12), 14, color.RGBA{255, 230, 242, 255}, true)
+		vector.StrokeCircle(screen, float32(x+28), float32(y-12), 14, 2, edge, true)
+		vector.DrawFilledCircle(screen, float32(x+33), float32(y-14), 2, color.RGBA{180, 120, 150, 255}, true)
+		// Golden horn
+		fillPoly(screen, color.RGBA{250, 200, 50, 255}, x+2, y-46, x+18, y-48, x+6, y-80)
+		vector.StrokeLine(screen, float32(x+4), float32(y-54), float32(x+14), float32(y-56), 2, color.RGBA{210, 150, 20, 255}, true)
+		vector.StrokeLine(screen, float32(x+5), float32(y-64), float32(x+11), float32(y-66), 2, color.RGBA{210, 150, 20, 255}, true)
+		// Ear
+		fillPoly(screen, white, x-6, y-42, x+2, y-46, x-6, y-58)
+		// Eye with lashes
+		vector.DrawFilledCircle(screen, float32(x+10), float32(y-28), 6, color.RGBA{40, 30, 60, 255}, true)
+		vector.DrawFilledCircle(screen, float32(x+12), float32(y-30), 2, color.RGBA{255, 255, 255, 255}, true)
+		vector.StrokeLine(screen, float32(x+6), float32(y-34), float32(x+3), float32(y-39), 2, color.RGBA{40, 30, 60, 255}, true)
+		vector.StrokeLine(screen, float32(x+11), float32(y-35), float32(x+11), float32(y-40), 2, color.RGBA{40, 30, 60, 255}, true)
+		// Cheek
+		vector.DrawFilledCircle(screen, float32(x+16), float32(y-18), 6, color.RGBA{255, 160, 200, 170}, true)
 	}
 }
 
