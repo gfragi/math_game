@@ -52,10 +52,92 @@ func TestLevelsUnlockInOrder(t *testing.T) {
 		t.Fatal("replaying an already-passed level must not celebrate again")
 	}
 
-	finishRound(g, ModeCompare-1, 5) // last level has no next level
-	finishRound(g, ModeCompare, 5)
+	finishRound(g, NumModes-2, 5)
+	finishRound(g, NumModes-1, 5) // the very last level has no next level
 	if g.justUnlockedLevel {
 		t.Fatal("finishing the last level has nothing to unlock")
+	}
+}
+
+func TestUnit2OpensAfterUnit1(t *testing.T) {
+	g := newTestGame(t, map[int]int{0: 5, 1: 5, 2: 5, 3: 5})
+	unit2 := Units[UnitOperations10]
+	if g.isUnitUnlocked(unit2) {
+		t.Fatal("unit 2 must be locked until unit 1 is finished")
+	}
+	finishRound(g, ModeCompare, 3)
+	if g.isUnitUnlocked(unit2) {
+		t.Fatal("3/5 on the last level of unit 1 must not open unit 2")
+	}
+	finishRound(g, ModeCompare, 4)
+	if !g.isUnitUnlocked(unit2) || !g.justUnlockedLevel {
+		t.Fatal("4/5 on the last level of unit 1 must open unit 2")
+	}
+	if unitOf(ModeCompare+1) != UnitOperations10 {
+		t.Fatal("the level after unit 1 must be the first level of unit 2")
+	}
+	if g.isLevelUnlocked(ModeSub) {
+		t.Fatal("inside unit 2 the levels still open one by one")
+	}
+}
+
+func TestUnitsCoverEveryLevelOnce(t *testing.T) {
+	seen := map[GameMode]bool{}
+	for _, u := range Units {
+		for _, lv := range u.Levels {
+			if seen[lv.Mode] {
+				t.Fatalf("level %d listed twice", lv.Mode)
+			}
+			seen[lv.Mode] = true
+		}
+	}
+	for m := GameMode(0); m < NumModes; m++ {
+		if !seen[m] {
+			t.Fatalf("level %d is not in any unit", m)
+		}
+	}
+}
+
+// Every level must produce a sensible question in every world.
+func TestQuestionsInEveryWorld(t *testing.T) {
+	for _, id := range ThemeOrder {
+		th := Themes[id]
+		for m := GameMode(0); m < NumModes; m++ {
+			for i := 0; i < 200; i++ {
+				q := GenerateQuestion(m, i%RoundsPerGame, th)
+				if q.Prompt == "" {
+					t.Fatalf("%s level %d: empty prompt", th.Name, m)
+				}
+				if q.CorrectAnswer < 0 || q.CorrectAnswer > 10 {
+					t.Fatalf("%s level %d: answer %d not on the 0-10 bar (%q)", th.Name, m, q.CorrectAnswer, q.Prompt)
+				}
+				switch q.OpSymbol {
+				case "+":
+					if q.PartA+q.PartB != q.CorrectAnswer && m != ModeFamilies {
+						t.Fatalf("%q: %d + %d != %d", q.Prompt, q.PartA, q.PartB, q.CorrectAnswer)
+					}
+					if len(q.ItemsA) != q.PartA || len(q.ItemsB) != q.PartB {
+						t.Fatalf("%q: groups show %d and %d items", q.Prompt, len(q.ItemsA), len(q.ItemsB))
+					}
+				case "-":
+					if m == ModeFamilies {
+						break
+					}
+					if q.PartA-q.PartB != q.CorrectAnswer {
+						t.Fatalf("%q: %d - %d != %d", q.Prompt, q.PartA, q.PartB, q.CorrectAnswer)
+					}
+					left := 0
+					for _, it := range q.Items {
+						if !it.Removed {
+							left++
+						}
+					}
+					if len(q.Items) != q.PartA || left != q.CorrectAnswer {
+						t.Fatalf("%q: shows %d items with %d left", q.Prompt, len(q.Items), left)
+					}
+				}
+			}
+		}
 	}
 }
 
