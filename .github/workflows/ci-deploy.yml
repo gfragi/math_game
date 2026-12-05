@@ -1,0 +1,110 @@
+# CI + Firebase Hosting deploy for «Μικροί Μαθηματικοί».
+#
+# - Every push to main and every PR: go vet + go test, then build the WASM bundle.
+# - Push to main: deploy the bundle to the live site.
+# - PR from this repo: deploy to a temporary preview channel and comment the URL on the PR.
+#
+# Required repository secret:
+#   FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI  (JSON key of a service account
+#   with the "Firebase Hosting Admin" role on project mikroi-mathimatikoi)
+
+name: CI and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per PR / branch at a time, covering build *and* deploy, so an older
+# run can never deploy over a newer one. PR runs cancel superseded runs;
+# main runs queue (GitHub keeps only the newest pending run, so the latest
+# commit always ends up live).
+concurrency:
+  group: ci-deploy-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FIREBASE_PROJECT_ID: mikroi-mathimatikoi
+
+jobs:
+  build:
+    name: Test and build WASM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: |
+          go vet ./...
+          GOOS=js GOARCH=wasm go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build WASM
+        run: |
+          GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o web/game.wasm .
+          # Keep the JS glue in lockstep with the Go toolchain that built the wasm.
+          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
+          ls -lh web/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: web/
+          retention-days: 7
+
+  deploy-live:
+    name: Deploy to live site
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://mikroi-mathimatikoi.web.app
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web/
+
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI }}
+          projectId: ${{ env.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+  deploy-preview:
+    name: Deploy PR preview
+    # Fork PRs get no secrets, so only preview PRs opened from branches in this repo.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web/
+
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI }}
+          projectId: ${{ env.FIREBASE_PROJECT_ID }}
+          expires: 7d
