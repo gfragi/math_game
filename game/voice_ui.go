@@ -7,6 +7,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"school_games/engine"
+
 	"school_games/game/voice"
 )
 
@@ -126,7 +128,7 @@ func (g *Game) drawReplayButton(screen *ebiten.Image) {
 func drawSpeakerIcon(screen *ebiten.Image, cx, cy, size float64, clr color.RGBA, on bool) {
 	s := size
 	vector.DrawFilledRect(screen, float32(cx-s), float32(cy-s*0.4), float32(s*0.6), float32(s*0.8), clr, true)
-	fillPoly(screen, clr, cx-s*0.45, cy-s*0.4, cx+s*0.25, cy-s, cx+s*0.25, cy+s, cx-s*0.45, cy+s*0.4)
+	engine.FillPoly(screen, clr, cx-s*0.45, cy-s*0.4, cx+s*0.25, cy-s, cx+s*0.25, cy+s, cx-s*0.45, cy+s*0.4)
 	if !on {
 		x0 := cx + s*0.55
 		vector.StrokeLine(screen, float32(x0), float32(cy-s*0.45), float32(x0+s*0.9), float32(cy+s*0.45), 3, clr, true)

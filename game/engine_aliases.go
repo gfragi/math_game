@@ -13,6 +13,7 @@ type (
 )
 
 const (
+	sampleRate   = engine.SampleRate
 	ScreenWidth  = engine.ScreenWidth
 	ScreenHeight = engine.ScreenHeight
 

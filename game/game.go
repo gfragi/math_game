@@ -160,7 +160,7 @@ func NewGame() (*Game, error) {
 	}
 	snd := NewAudioManager()
 	save := LoadSave()
-	nar := NewNarrator(snd.ctx)
+	nar := NewNarrator(snd.Context())
 	nar.Enabled = !save.VoiceOff
 
 	g := &Game{
@@ -346,6 +346,8 @@ func (g *Game) Update() error {
 		return nil
 	}
 	if g.state == StateThemeSelect && clicked && g.OnExit != nil && exitButton().Contains(fmx, fmy) {
+		g.voice.Stop()
+		g.lastState = -1 // speak the world prompt again on return
 		g.audio.PlayClick()
 		g.OnExit()
 		return nil
