@@ -99,3 +99,15 @@
 ```bash
 go run .
 ```
+
+---
+
+## 🔁 CI & Αυτόματο Deploy
+
+Το workflow [`.github/workflows/ci-deploy.yml`](.github/workflows/ci-deploy.yml) τρέχει σε κάθε push στο `main` και σε κάθε PR:
+
+- `go vet` + `go test ./...`, και build του `web/game.wasm`
+- **push στο `main`** → deploy στο live site (mikroi-mathimatikoi.web.app)
+- **Pull Request** → preview channel στο Firebase (λήγει σε 7 μέρες), με το link σε σχόλιο στο PR
+
+Χρειάζεται ένα repository secret: `FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI` (JSON key service account με ρόλο *Firebase Hosting Admin*). Ο πιο γρήγορος τρόπος: `firebase init hosting:github`.
