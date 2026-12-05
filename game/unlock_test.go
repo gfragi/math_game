@@ -208,3 +208,16 @@ func TestOldBakeryFlagStillHonored(t *testing.T) {
 		t.Fatal("saves with bakery_unlocked=true must keep the Bakery open")
 	}
 }
+
+func TestTotalStarsMaxCoversAllUnits(t *testing.T) {
+	if MaxTotalStars != 50 {
+		t.Fatalf("2 units x 5 levels x 5 stars = 50, got MaxTotalStars=%d", MaxTotalStars)
+	}
+	g := newTestGame(t, map[int]int{})
+	for m := GameMode(0); m < NumModes; m++ {
+		finishRound(g, m, RoundsPerGame)
+	}
+	if g.saveData.TotalStars != MaxTotalStars {
+		t.Fatalf("full marks everywhere should give %d stars, got %d", MaxTotalStars, g.saveData.TotalStars)
+	}
+}

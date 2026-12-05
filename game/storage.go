@@ -1,7 +1,11 @@
 package game
 
+// MaxTotalStars is the highest possible TotalStars: 5 stars on every level
+// of every unit (10 levels x 5 = 50 with Units 1 and 2).
+const MaxTotalStars = int(NumModes) * RoundsPerGame
+
 type SaveData struct {
-	TotalStars      int         `json:"total_stars"` // sum of the best score per level (max 25)
+	TotalStars      int         `json:"total_stars"` // sum of the best score per level (max MaxTotalStars)
 	Diamonds        int         `json:"diamonds"`    // 1 per gold star, always adds up; unlocks worlds
 	BakeryUnlocked  bool        `json:"bakery_unlocked"`
 	LevelHighScores map[int]int `json:"level_high_scores"`
