@@ -76,3 +76,11 @@ func TestWordBank(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryWordHasAPicture(t *testing.T) {
+	for _, w := range Words {
+		if b, err := PicturePNG(w); err != nil || len(b) == 0 {
+			t.Errorf("%q: no picture (%v)", w.Text, err)
+		}
+	}
+}

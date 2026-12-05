@@ -1,0 +1,314 @@
+package glossa
+
+import (
+	"math/rand"
+	"strings"
+	"unicode"
+)
+
+// Level is one Γλώσσα level. The first five follow book Α' (letters).
+type Level int
+
+const (
+	LevelFindLetter      Level = iota // tap every τ/Τ in a grid
+	LevelFirstLetter                  // picture → its first letter
+	LevelMissingSyllable              // picture + word with the last syllable blank
+	LevelMissingLetter                // picture + word with one letter blank
+	LevelSpellWord                    // picture + blanks → type the whole word
+	NumLevels
+)
+
+// LevelInfo is what the level-select screen shows.
+type LevelInfo struct {
+	Title, Desc string
+}
+
+var Levels = [NumLevels]LevelInfo{
+	{"Βρες το γράμμα", "Πάτα όλα τα ίδια γράμματα"},
+	{"Πρώτο γράμμα", "Με ποιο γράμμα αρχίζει;"},
+	{"Συλλαβούλες", "Συμπλήρωσε τη συλλαβή"},
+	{"Λείπει ένα γράμμα", "Βρες το γράμμα που λείπει"},
+	{"Γράψε τη λέξη", "Γράψε τη λέξη της εικόνας"},
+}
+
+// QuestionsPerRound matches the math game's rounds.
+const QuestionsPerRound = 10
+
+// Question is one screen of a round.
+//
+// Keyboard levels: Shown holds the word's letters as displayed (with
+// accents); a blank is "". Answer holds the keys to press for the blanks,
+// in order: lowercase, no accent, σ for ς. Keys is the letter bar.
+//
+// LevelFindLetter: Grid holds the letters shown, IsTarget marks the ones to
+// tap, Target is the lowercase letter asked for.
+type Question struct {
+	Level    Level
+	Word     Word
+	Target   string
+	Grid     []string
+	IsTarget []bool
+	Shown    []string
+	Answer   []string
+	Keys     []string
+}
+
+// Prompt is the instruction line for the question.
+func (q Question) Prompt() string {
+	switch q.Level {
+	case LevelFindLetter:
+		return "Πάτα όλα τα " + strings.ToUpper(q.Target) + " και " + q.Target + "!"
+	case LevelFirstLetter:
+		return "Με ποιο γράμμα αρχίζει;"
+	case LevelMissingSyllable:
+		return "Ποια συλλαβή λείπει;"
+	case LevelMissingLetter:
+		return "Ποιο γράμμα λείπει;"
+	default:
+		return "Γράψε τη λέξη!"
+	}
+}
+
+// Hint is shown after the first mistake (the silver-star try).
+func (q Question) Hint() string {
+	switch q.Level {
+	case LevelFindLetter:
+		return "Ψάξε και τα κεφαλαία και τα μικρά!"
+	case LevelFirstLetter:
+		return "Πες τη λέξη αργά: ποιος είναι ο πρώτος ήχος;"
+	case LevelMissingSyllable:
+		return "Χώρισε τη λέξη σε συλλαβές: " + Syllables(q.Word.Text)
+	default:
+		return "Πες τη λέξη αργά, γράμμα γράμμα."
+	}
+}
+
+// alphabet is the order of the letter bar.
+const alphabet = "αβγδεζηθικλμνξοπρστυφχψω"
+
+const vowels = "αεηιουω"
+
+// Keys returns the letter bar for a class that has reached step reached:
+// single letters only, in alphabetical order.
+func Keys(reached int) []string {
+	known := map[string]bool{}
+	for i := 0; i <= reached && i < len(Steps); i++ {
+		for _, r := range Steps[i] {
+			known[string(r)] = true
+		}
+	}
+	var keys []string
+	for _, r := range alphabet {
+		if known[string(r)] {
+			keys = append(keys, string(r))
+		}
+	}
+	return keys
+}
+
+// baseLetter turns a displayed letter into its key: lowercase, no accent,
+// σ for ς.
+func baseLetter(s string) string {
+	return stripAccent.Replace(strings.ToLower(strings.NewReplacer("ϊ", "ι", "ΐ", "ι", "ϋ", "υ", "ΰ", "υ").Replace(s)))
+}
+
+func letters(word string) []string {
+	var out []string
+	for _, r := range word {
+		out = append(out, string(r))
+	}
+	return out
+}
+
+func isVowel(s string) bool { return strings.Contains(vowels, baseLetter(s)) }
+
+// inDigraph reports which letter positions belong to a digraph; those are
+// not blanked alone (half of μπ or ου is not a fair question).
+func inDigraph(word string) []bool {
+	ls := letters(strings.ToLower(word))
+	out := make([]bool, len(ls))
+	for i := 0; i+1 < len(ls); i++ {
+		if digraphs[stripAccent.Replace(ls[i]+ls[i+1])] && ls[i+1] != "ϊ" && ls[i+1] != "ΐ" {
+			out[i], out[i+1] = true, true
+			i++
+		}
+	}
+	return out
+}
+
+// Syllables gives a simple syllable split for hints: a break before each
+// consonant that follows a vowel. It is right for the CV words the early
+// levels use; it is only a hint, never checked.
+func Syllables(word string) string {
+	ls := letters(word)
+	var b strings.Builder
+	for i, l := range ls {
+		if i > 0 && i+1 < len(ls) && !isVowel(l) && isVowel(ls[i-1]) {
+			b.WriteString("-")
+		}
+		b.WriteString(l)
+	}
+	return b.String()
+}
+
+// Generator builds rounds without repeating a word inside a round.
+type Generator struct {
+	Rand    *rand.Rand
+	Reached int // index into Steps
+}
+
+func (g *Generator) newest() string {
+	for i := g.Reached; i >= 0; i-- {
+		if len([]rune(Steps[i])) == 1 {
+			return Steps[i]
+		}
+	}
+	return "α"
+}
+
+// candidates returns decodable words passing ok, newest-sound words first
+// in a shuffled order so rounds favour what the class is learning now.
+func (g *Generator) candidates(ok func(Word) bool) []Word {
+	var fresh, older []Word
+	newestStep := Steps[g.Reached]
+	for _, w := range Words {
+		if !Decodable(w.Text, g.Reached) || !ok(w) {
+			continue
+		}
+		has := false
+		for _, gr := range Graphemes(w.Text) {
+			if gr == newestStep {
+				has = true
+			}
+		}
+		if has {
+			fresh = append(fresh, w)
+		} else {
+			older = append(older, w)
+		}
+	}
+	g.Rand.Shuffle(len(fresh), func(i, j int) { fresh[i], fresh[j] = fresh[j], fresh[i] })
+	g.Rand.Shuffle(len(older), func(i, j int) { older[i], older[j] = older[j], older[i] })
+	return append(fresh, older...)
+}
+
+// Round builds QuestionsPerRound questions for a level. If too few words
+// fit, words repeat rather than the round coming up short.
+func (g *Generator) Round(level Level) []Question {
+	if level == LevelFindLetter {
+		qs := make([]Question, QuestionsPerRound)
+		for i := range qs {
+			qs[i] = g.findLetter(i)
+		}
+		return qs
+	}
+	var ok func(Word) bool
+	switch level {
+	case LevelMissingSyllable:
+		ok = hasOpenLastSyllable
+	case LevelSpellWord:
+		ok = func(w Word) bool { return len(letters(w.Text)) <= 6 }
+	default:
+		ok = func(Word) bool { return true }
+	}
+	words := g.candidates(ok)
+	if len(words) == 0 {
+		words = g.candidates(func(Word) bool { return true })
+	}
+	qs := make([]Question, QuestionsPerRound)
+	for i := range qs {
+		qs[i] = g.wordQuestion(level, words[i%len(words)])
+	}
+	return qs
+}
+
+// hasOpenLastSyllable: the word ends vowel + consonant + vowel, so the last
+// syllable is a clear consonant-vowel pair (σπί-τι, κό-τα).
+func hasOpenLastSyllable(w Word) bool {
+	ls := letters(w.Text)
+	n := len(ls)
+	if n < 3 || !isVowel(ls[n-1]) || isVowel(ls[n-2]) || !isVowel(ls[n-3]) {
+		return false
+	}
+	d := inDigraph(w.Text)
+	return !d[n-1] && !d[n-2] && !d[n-3]
+}
+
+func (g *Generator) wordQuestion(level Level, w Word) Question {
+	q := Question{Level: level, Word: w, Keys: Keys(g.Reached)}
+	ls := letters(w.Text)
+	q.Shown = append([]string(nil), ls...)
+	blank := func(i int) {
+		q.Answer = append(q.Answer, baseLetter(ls[i]))
+		q.Shown[i] = ""
+	}
+	switch level {
+	case LevelFirstLetter:
+		blank(0)
+	case LevelMissingSyllable:
+		blank(len(ls) - 2)
+		blank(len(ls) - 1)
+	case LevelMissingLetter:
+		d := inDigraph(w.Text)
+		var pick, preferred []int
+		for i, l := range ls {
+			if d[i] || !unicode.IsLetter([]rune(l)[0]) {
+				continue
+			}
+			pick = append(pick, i)
+			if baseLetter(l) == g.newest() {
+				preferred = append(preferred, i)
+			}
+		}
+		if len(preferred) > 0 && g.Rand.Intn(3) > 0 {
+			pick = preferred
+		}
+		if len(pick) == 0 {
+			pick = []int{0}
+		}
+		blank(pick[g.Rand.Intn(len(pick))])
+	default: // LevelSpellWord
+		for i := range ls {
+			blank(i)
+		}
+	}
+	return q
+}
+
+func (g *Generator) findLetter(i int) Question {
+	keys := Keys(g.Reached)
+	target := g.newest()
+	if i%2 == 1 && len(keys) > 1 { // mix in older letters as review
+		target = keys[g.Rand.Intn(len(keys))]
+	}
+	var others []string
+	for _, k := range keys {
+		if k != target {
+			others = append(others, k)
+		}
+	}
+	if len(others) == 0 {
+		others = []string{"α", "ο", "ε"}
+	}
+	q := Question{Level: LevelFindLetter, Target: target}
+	const cells, targets = 12, 4
+	for c := 0; c < cells; c++ {
+		letter, isT := others[g.Rand.Intn(len(others))], false
+		if c < targets {
+			letter, isT = target, true
+			if target == "σ" && c == targets-1 {
+				letter = "ς" // final sigma counts as σ, as on her Σ, σ, ς sheet
+			}
+		}
+		if letter != "ς" && g.Rand.Intn(2) == 0 {
+			letter = strings.ToUpper(letter)
+		}
+		q.Grid = append(q.Grid, letter)
+		q.IsTarget = append(q.IsTarget, isT)
+	}
+	g.Rand.Shuffle(cells, func(a, b int) {
+		q.Grid[a], q.Grid[b] = q.Grid[b], q.Grid[a]
+		q.IsTarget[a], q.IsTarget[b] = q.IsTarget[b], q.IsTarget[a]
+	})
+	return q
+}
