@@ -51,6 +51,7 @@ const (
 	StatePlaying
 	StateRoundSuccess
 	StateHelp
+	StateParent // parent/teacher progress view, behind a press-and-hold gate
 )
 
 type CountItem struct {
