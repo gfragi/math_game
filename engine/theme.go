@@ -1,8 +1,20 @@
-package game
+package engine
 
 import (
 	"fmt"
 	"image/color"
+)
+
+// ThemeID identifies a world.
+type ThemeID int
+
+const (
+	ThemeForest ThemeID = iota
+	ThemeSpace
+	ThemeBakery
+	ThemeDino
+	ThemePirate
+	ThemeUnicorn
 )
 
 type Theme struct {

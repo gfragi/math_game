@@ -4,20 +4,20 @@ import (
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"school_games/game"
+
+	"school_games/app"
 )
 
 func main() {
 	ebiten.SetWindowSize(1280, 720)
-	ebiten.SetWindowTitle("Μικροί Μαθηματικοί: Οι Αριθμοί ως το 10")
+	ebiten.SetWindowTitle(app.Name)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 
-	g, err := game.NewGame()
+	a, err := app.New()
 	if err != nil {
 		log.Fatalf("Σφάλμα εκκίνησης παιχνιδιού: %v", err)
 	}
-
-	if err := ebiten.RunGame(g); err != nil {
+	if err := ebiten.RunGame(a); err != nil {
 		log.Fatal(err)
 	}
 }

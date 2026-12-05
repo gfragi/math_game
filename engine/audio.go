@@ -1,4 +1,4 @@
-package game
+package engine
 
 import (
 	"bytes"
@@ -21,13 +21,22 @@ type AudioManager struct {
 }
 
 func NewAudioManager() *AudioManager {
-	ctx := audio.NewContext(sampleRate)
+	// Ebitengine allows one audio context per process; every subject
+	// game shares it.
+	ctx := audio.CurrentContext()
+	if ctx == nil {
+		ctx = audio.NewContext(sampleRate)
+	}
 	am := &AudioManager{
 		ctx: ctx,
 	}
 	am.initSounds()
 	return am
 }
+
+// Context is the shared audio context, for players outside the engine
+// (for example a narrator playing voice clips).
+func (a *AudioManager) Context() *audio.Context { return a.ctx }
 
 func (a *AudioManager) initSounds() {
 	a.sndClick = synthesizeTone(880, 0.05, 0.2, "pop")

@@ -2,17 +2,6 @@ package game
 
 import "image/color"
 
-type ThemeID int
-
-const (
-	ThemeForest ThemeID = iota
-	ThemeSpace
-	ThemeBakery
-	ThemeDino
-	ThemePirate
-	ThemeUnicorn
-)
-
 // UnitID is a teaching unit (Ενότητα). Every unit is playable in every world.
 type UnitID int
 

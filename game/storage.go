@@ -1,5 +1,7 @@
 package game
 
+import "school_games/engine"
+
 // MaxTotalStars is the highest possible TotalStars: 5 stars on every level
 // of every unit (10 levels x 5 = 50 with Units 1 and 2).
 const MaxTotalStars = int(NumModes) * RoundsPerGame
@@ -38,4 +40,20 @@ func normalizeSave(save SaveData) SaveData {
 		save.Diamonds = save.TotalStars
 	}
 	return save
+}
+
+// storageKey must not change: it is where every existing save lives
+// (localStorage key in the browser, ~/.mikroi_mathimatikoi_save.json natively).
+const storageKey = "mikroi_mathimatikoi_save"
+
+func LoadSave() SaveData {
+	var save SaveData
+	if !engine.LoadJSON(storageKey, &save) {
+		return DefaultSaveData()
+	}
+	return normalizeSave(save)
+}
+
+func SaveGame(save SaveData) {
+	engine.SaveJSON(storageKey, save)
 }
