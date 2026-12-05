@@ -31,8 +31,8 @@ var Levels = [NumLevels]LevelInfo{
 	{"Γράψε τη λέξη", "Γράψε τη λέξη της εικόνας"},
 }
 
-// QuestionsPerRound matches the math game's rounds.
-const QuestionsPerRound = 10
+// QuestionsPerRound matches the math game (RoundsPerGame).
+const QuestionsPerRound = 5
 
 // Question is one screen of a round.
 //
@@ -105,6 +105,9 @@ func Keys(reached int) []string {
 	}
 	return keys
 }
+
+// Key is the letter-bar key for a typed or displayed letter.
+func Key(s string) string { return baseLetter(s) }
 
 // baseLetter turns a displayed letter into its key: lowercase, no accent,
 // σ for ς.
