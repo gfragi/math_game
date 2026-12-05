@@ -1,0 +1,455 @@
+// Package glossagame is the Γλώσσα game: screens and input on top of the
+// shared engine, with content from package glossa. It does not import the
+// math game.
+package glossagame
+
+import (
+	"bytes"
+	"image"
+	_ "image/png"
+	"math"
+	"math/rand"
+	"strings"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+
+	"school_games/engine"
+	"school_games/glossa"
+)
+
+type state int
+
+const (
+	stateLevels state = iota
+	statePlaying
+	stateDone
+	stateSteps // grown-ups: where the class has reached
+)
+
+// HoldFrames is how long a grown-up holds the «Φτάσαμε στο» button (2 s).
+const HoldFrames = 120
+
+type particle struct {
+	x, y, vx, vy, life float64
+	clr                [4]uint8
+}
+
+// Game is the Γλώσσα game. OnExit, when set, is called by the «Αρχή»
+// button so the app can show the subject picker again.
+type Game struct {
+	OnExit func()
+
+	r     *engine.Renderer
+	audio *engine.AudioManager
+	save  SaveData
+	gen   glossa.Generator
+	st    state
+
+	level    glossa.Level
+	qs       []glossa.Question
+	qi       int
+	q        glossa.Question
+	blanks   []int    // letter positions still to fill, in order
+	orig     []string // the word's letters as displayed
+	filled   int
+	attempts int
+	disabled map[string]bool
+	found    map[int]bool
+	wrong    map[int]bool
+	grades   []int
+	hint     bool
+
+	wobble       int
+	wobbleKey    string
+	successTimer int
+	holdFrames   int
+	justUnlocked bool
+	particles    []particle
+	pictures     map[string]*ebiten.Image
+}
+
+// New creates the Γλώσσα game with its saved progress.
+func New() (*Game, error) {
+	r, err := engine.NewRenderer()
+	if err != nil {
+		return nil, err
+	}
+	g := &Game{
+		r:        r,
+		audio:    engine.NewAudioManager(),
+		save:     loadSave(),
+		pictures: map[string]*ebiten.Image{},
+	}
+	g.gen = glossa.Generator{Rand: rand.New(rand.NewSource(time.Now().UnixNano())), Reached: g.save.Reached}
+	return g, nil
+}
+
+// Show returns to the level list; the app calls it when the child picks Γλώσσα.
+func (g *Game) Show() { g.st = stateLevels }
+
+func (g *Game) theme() *engine.Theme {
+	return engine.Themes[engine.ThemeOrder[int(g.level)%len(engine.ThemeOrder)]]
+}
+
+func (g *Game) startRound(l glossa.Level) {
+	g.level = l
+	g.gen.Reached = g.save.Reached
+	g.qs = g.gen.Round(l)
+	g.qi = 0
+	g.grades = make([]int, len(g.qs))
+	g.justUnlocked = false
+	g.loadQuestion()
+	g.st = statePlaying
+}
+
+func (g *Game) loadQuestion() {
+	g.q = g.qs[g.qi]
+	g.orig = nil
+	for _, r := range g.q.Word.Text {
+		g.orig = append(g.orig, string(r))
+	}
+	g.blanks = nil
+	for i, s := range g.q.Shown {
+		if s == "" {
+			g.blanks = append(g.blanks, i)
+		}
+	}
+	g.filled, g.attempts = 0, 0
+	g.disabled = map[string]bool{}
+	g.found = map[int]bool{}
+	g.wrong = map[int]bool{}
+	g.hint = false
+}
+
+func (g *Game) grade() {
+	switch g.attempts {
+	case 0:
+		g.grades[g.qi] = 2
+	case 1:
+		g.grades[g.qi] = 1
+	default:
+		g.grades[g.qi] = 0
+	}
+	g.audio.PlayCorrect()
+	g.confetti(engine.ScreenWidth/2, 300, 40)
+	g.successTimer = 50
+	g.save.store()
+}
+
+func (g *Game) finishRound() {
+	stars := 0
+	for _, s := range g.grades {
+		if s > 0 {
+			stars++
+		}
+	}
+	next := g.level + 1
+	wasLocked := next < glossa.NumLevels && !g.save.levelUnlocked(next)
+	if stars > g.save.Best[int(g.level)] {
+		g.save.Best[int(g.level)] = stars
+	}
+	g.justUnlocked = wasLocked && g.save.levelUnlocked(next)
+	g.save.store()
+	g.st = stateDone
+	g.audio.PlayFanfare()
+	g.confetti(engine.ScreenWidth/2, 200, 120)
+}
+
+// pointer returns where the pointer is and whether it was just pressed.
+func pointer() (float64, float64, bool) {
+	mx, my := ebiten.CursorPosition()
+	x, y := float64(mx), float64(my)
+	clicked := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+	if ids := inpututil.AppendJustPressedTouchIDs(nil); len(ids) > 0 {
+		tx, ty := ebiten.TouchPosition(ids[0])
+		x, y, clicked = float64(tx), float64(ty), true
+	}
+	return x, y, clicked
+}
+
+// held reports whether the pointer is held down inside b.
+func held(b engine.Button) bool {
+	if ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		mx, my := ebiten.CursorPosition()
+		if b.Contains(float64(mx), float64(my)) {
+			return true
+		}
+	}
+	for _, id := range ebiten.AppendTouchIDs(nil) {
+		tx, ty := ebiten.TouchPosition(id)
+		if b.Contains(float64(tx), float64(ty)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *Game) Update() error {
+	x, y, clicked := pointer()
+	if g.wobble > 0 {
+		g.wobble--
+	}
+	for i := len(g.particles) - 1; i >= 0; i-- {
+		p := &g.particles[i]
+		p.x += p.vx
+		p.y += p.vy
+		p.vy += 0.2
+		p.life -= 0.02
+		if p.life <= 0 {
+			g.particles = append(g.particles[:i], g.particles[i+1:]...)
+		}
+	}
+	if g.successTimer > 0 {
+		g.successTimer--
+		if g.successTimer == 0 {
+			g.qi++
+			if g.qi >= len(g.qs) {
+				g.finishRound()
+			} else {
+				g.loadQuestion()
+			}
+		}
+		return nil
+	}
+
+	switch g.st {
+	case stateLevels:
+		g.updateLevels(x, y, clicked)
+	case statePlaying:
+		g.updatePlaying(x, y, clicked)
+	case stateDone:
+		g.updateDone(x, y, clicked)
+	case stateSteps:
+		g.updateSteps(x, y, clicked)
+	}
+	return nil
+}
+
+func (g *Game) updateLevels(x, y float64, clicked bool) {
+	if held(reachedButton()) {
+		g.holdFrames++
+		if g.holdFrames >= HoldFrames {
+			g.holdFrames = 0
+			g.audio.PlayClick()
+			g.st = stateSteps
+		}
+		return
+	}
+	g.holdFrames = 0
+	if !clicked {
+		return
+	}
+	if g.OnExit != nil && exitButton().Contains(x, y) {
+		g.audio.PlayClick()
+		g.OnExit()
+		return
+	}
+	for l := glossa.Level(0); l < glossa.NumLevels; l++ {
+		if levelCard(int(l)).Contains(x, y) {
+			if !g.save.levelUnlocked(l) {
+				g.audio.PlayWrong()
+				return
+			}
+			g.audio.PlayClick()
+			g.startRound(l)
+			return
+		}
+	}
+}
+
+func (g *Game) updateSteps(x, y float64, clicked bool) {
+	if !clicked {
+		return
+	}
+	if backButton().Contains(x, y) {
+		g.audio.PlayClick()
+		g.st = stateLevels
+		return
+	}
+	for i := range glossa.Steps {
+		if stepButton(i).Contains(x, y) {
+			g.audio.PlayClick()
+			g.save.Reached = i
+			g.save.store()
+			g.st = stateLevels
+			return
+		}
+	}
+}
+
+func (g *Game) updatePlaying(x, y float64, clicked bool) {
+	if clicked && levelsButton().Contains(x, y) {
+		g.audio.PlayClick()
+		g.st = stateLevels
+		return
+	}
+	if g.q.Level == glossa.LevelFindLetter {
+		if !clicked {
+			return
+		}
+		for i := range g.q.Grid {
+			if gridCell(i, len(g.q.Grid)).Contains(x, y) {
+				g.tapCell(i)
+				return
+			}
+		}
+		return
+	}
+	// Typed letters work too, for a keyboard with a Greek layout.
+	for _, r := range ebiten.AppendInputChars(nil) {
+		k := glossa.Key(string(r))
+		for _, key := range g.q.Keys {
+			if key == k {
+				g.press(k)
+			}
+		}
+	}
+	if !clicked {
+		return
+	}
+	for i, k := range g.q.Keys {
+		if keyButton(i, len(g.q.Keys)).Contains(x, y) {
+			g.press(k)
+			return
+		}
+	}
+}
+
+func (g *Game) tapCell(i int) {
+	if g.found[i] || g.wrong[i] {
+		return
+	}
+	if g.q.IsTarget[i] {
+		g.found[i] = true
+		g.save.record(g.q.Target, true)
+		g.audio.PlayClick()
+		c := gridCell(i, len(g.q.Grid))
+		g.confetti(c.X+c.W/2, c.Y+c.H/2, 10)
+		for j, t := range g.q.IsTarget {
+			if t && !g.found[j] {
+				return
+			}
+		}
+		g.grade()
+		return
+	}
+	g.wrong[i] = true
+	g.attempts++
+	g.save.record(g.q.Target, false)
+	g.mistake()
+}
+
+type result int
+
+const (
+	ignored result = iota
+	wrongKey
+	rightKey
+	wordDone
+)
+
+// answer applies one key to the current word and says what happened. It
+// has no sound or drawing, so tests can drive it.
+func (g *Game) answer(k string) result {
+	if g.disabled[k] || g.filled >= len(g.q.Answer) {
+		return ignored
+	}
+	want := g.q.Answer[g.filled]
+	if k != want {
+		g.disabled[k] = true
+		g.wobbleKey = k
+		g.attempts++
+		g.save.record(want, false)
+		return wrongKey
+	}
+	g.save.record(want, true)
+	pos := g.blanks[g.filled]
+	g.q.Shown[pos] = g.orig[pos]
+	g.filled++
+	g.disabled = map[string]bool{}
+	if g.filled == len(g.q.Answer) {
+		return wordDone
+	}
+	return rightKey
+}
+
+func (g *Game) press(k string) {
+	switch g.answer(k) {
+	case wrongKey:
+		g.mistake()
+	case rightKey:
+		g.audio.PlayClick()
+	case wordDone:
+		g.grade()
+	}
+}
+
+// mistake shows the hint and plays the wrong sound; the caller has
+// already counted the attempt.
+func (g *Game) mistake() {
+	g.hint = true
+	g.wobble = 25
+	g.audio.PlayWrong()
+}
+
+func (g *Game) updateDone(x, y float64, clicked bool) {
+	if !clicked {
+		return
+	}
+	replay, levels, next := doneButtons()
+	switch {
+	case replay.Contains(x, y):
+		g.audio.PlayClick()
+		g.startRound(g.level)
+	case levels.Contains(x, y):
+		g.audio.PlayClick()
+		g.st = stateLevels
+	case next.Contains(x, y):
+		n := g.level + 1
+		if n >= glossa.NumLevels {
+			g.audio.PlayClick()
+			g.st = stateLevels
+			return
+		}
+		if !g.save.levelUnlocked(n) {
+			g.audio.PlayWrong()
+			return
+		}
+		g.audio.PlayClick()
+		g.startRound(n)
+	}
+}
+
+func (g *Game) confetti(x, y float64, n int) {
+	palette := [][4]uint8{{255, 99, 132, 255}, {54, 162, 235, 255}, {255, 206, 86, 255}, {75, 192, 192, 255}, {153, 102, 255, 255}}
+	for i := 0; i < n; i++ {
+		a := rand.Float64() * 2 * math.Pi
+		sp := 2 + rand.Float64()*5
+		g.particles = append(g.particles, particle{
+			x: x, y: y, vx: math.Cos(a) * sp, vy: math.Sin(a)*sp - 3, life: 1,
+			clr: palette[rand.Intn(len(palette))],
+		})
+	}
+}
+
+func (g *Game) picture(w glossa.Word) *ebiten.Image {
+	if img, ok := g.pictures[w.Picture]; ok {
+		return img
+	}
+	var img *ebiten.Image
+	if b, err := glossa.PicturePNG(w); err == nil {
+		if decoded, _, err := image.Decode(bytes.NewReader(b)); err == nil {
+			img = ebiten.NewImageFromImage(decoded)
+		}
+	}
+	g.pictures[w.Picture] = img
+	return img
+}
+
+func (g *Game) Layout(int, int) (int, int) { return engine.ScreenWidth, engine.ScreenHeight }
+
+func reachedLabel(i int) string {
+	return "Φτάσαμε στο: " + strings.ToUpper(glossa.Steps[i])
+}
