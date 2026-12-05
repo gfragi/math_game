@@ -480,6 +480,7 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 
 	if val == g.question.CorrectAnswer {
 		g.saveData.RecordAnswered(g.question)
+		SaveGame(g.saveData) // keep the parent view's data even if the round is left unfinished
 		g.audio.PlayCorrect()
 		if g.question.Attempts == 0 {
 			g.starGrades[g.currentRound] = 2

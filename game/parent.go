@@ -30,18 +30,25 @@ var (
 	navyColor  = color.RGBA{30, 70, 150, 255}
 )
 
-// Cell colours by mastery. The fraction printed in every cell carries the same
-// information, so the view does not depend on telling colours apart.
+// Cell colours by mastery: background, border, and a darker text colour that
+// stays readable on the background (WCAG AA 4.5:1, checked in stats_test.go).
+// The fraction printed in every cell carries the same information, so the view
+// does not depend on telling colours apart.
 func masteryColors(m Mastery) (bg, border color.RGBA) {
+	bg, border, _ = masteryPalette(m)
+	return bg, border
+}
+
+func masteryPalette(m Mastery) (bg, border, ink color.RGBA) {
 	switch m {
 	case MasterySecure:
-		return color.RGBA{214, 240, 228, 255}, color.RGBA{40, 150, 100, 255}
+		return color.RGBA{214, 240, 228, 255}, color.RGBA{40, 150, 100, 255}, color.RGBA{20, 100, 60, 255}
 	case MasteryAlmost:
-		return color.RGBA{255, 240, 200, 255}, color.RGBA{215, 150, 20, 255}
+		return color.RGBA{255, 240, 200, 255}, color.RGBA{215, 150, 20, 255}, color.RGBA{125, 75, 0, 255}
 	case MasteryStruggling:
-		return color.RGBA{255, 222, 215, 255}, color.RGBA{205, 70, 50, 255}
+		return color.RGBA{255, 222, 215, 255}, color.RGBA{205, 70, 50, 255}, color.RGBA{160, 35, 20, 255}
 	}
-	return color.RGBA{244, 244, 247, 255}, color.RGBA{215, 215, 222, 255}
+	return color.RGBA{244, 244, 247, 255}, color.RGBA{215, 215, 222, 255}, color.RGBA{95, 100, 115, 255}
 }
 
 // pointerHeldIn reports whether a mouse button or a finger is held down inside b.
@@ -179,16 +186,23 @@ func (g *Game) drawParentEmpty(screen *ebiten.Image) {
 }
 
 // drawCell draws one fact box: a label and "right first time / answered".
+// When both do not fit on one line, the fraction goes under the label.
 func (g *Game) drawCell(screen *ebiten.Image, x, y, w, h float64, label string, t Tally) {
-	bg, border := masteryColors(t.Mastery())
+	bg, border, ink := masteryPalette(t.Mastery())
 	vector.DrawFilledRect(screen, float32(x), float32(y), float32(w), float32(h), bg, true)
 	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 2, border, true)
 	if t.RecentSeen == 0 {
-		g.renderer.DrawText(screen, label, x+w/2, y+h/2-10, "small", mutedColor, text.AlignCenter)
+		g.renderer.DrawText(screen, label, x+w/2, y+h/2-10, "small", ink, text.AlignCenter)
 		return
 	}
-	g.renderer.DrawText(screen, label, x+6, y+h/2-10, "small", inkColor, text.AlignStart)
-	g.renderer.DrawText(screen, fmt.Sprintf("%d/%d", t.RecentGold, t.RecentSeen), x+w-5, y+h/2-10, "small", border, text.AlignEnd)
+	frac := fmt.Sprintf("%d/%d", t.RecentGold, t.RecentSeen)
+	if g.renderer.TextWidth(label, "small")+g.renderer.TextWidth(frac, "small")+16 <= w {
+		g.renderer.DrawText(screen, label, x+6, y+h/2-10, "small", inkColor, text.AlignStart)
+		g.renderer.DrawText(screen, frac, x+w-5, y+h/2-10, "small", ink, text.AlignEnd)
+		return
+	}
+	g.renderer.DrawText(screen, label, x+5, y, "small", inkColor, text.AlignStart)
+	g.renderer.DrawText(screen, frac, x+w-5, y+h-20, "small", ink, text.AlignEnd)
 }
 
 // drawBondGrid: one row per whole (2..10), one cell per split, both orders merged.

@@ -2,8 +2,12 @@ package game
 
 import (
 	"encoding/json"
+	"sync"
 	"testing"
 )
+
+// testAudio shares one audio manager: Ebitengine allows only one audio context.
+var testAudio = sync.OnceValue(NewAudioManager)
 
 func bondQ(total, given int) Question {
 	return Question{Mode: ModeBondsAll, TargetTotal: total, PartA: given, PartB: total - given, CorrectAnswer: total - given}
@@ -128,7 +132,7 @@ func TestOldSavesLoadWithoutFacts(t *testing.T) {
 
 func TestGameRecordsAnswers(t *testing.T) {
 	g := newTestGame(t, nil)
-	g.audio = NewAudioManager()
+	g.audio = testAudio()
 	g.question = bondQ(7, 3)
 	g.question.DisabledNumbers = map[int]bool{}
 	g.handleNumberInput(3, 3)
@@ -167,5 +171,29 @@ func TestUnit2FactKeysAndTallies(t *testing.T) {
 	weak := s.WeakestFacts(3, Unit2Kinds...)
 	if len(weak) != 1 || weak[0].Label != "7 - 3 = ?" {
 		t.Fatalf("got %+v", weak)
+	}
+}
+
+// The fraction in each parent-view cell must be readable on its background (WCAG AA).
+func TestMasteryTextContrast(t *testing.T) {
+	for m := MasteryUnseen; m <= MasterySecure; m++ {
+		bg, _, ink := masteryPalette(m)
+		if r := contrastRatio(ink, bg); r < 4.5 {
+			t.Errorf("mastery %d: contrast %.2f:1 is below 4.5:1", m, r)
+		}
+		if r := contrastRatio(inkColor, bg); r < 4.5 {
+			t.Errorf("mastery %d: label contrast %.2f:1 is below 4.5:1", m, r)
+		}
+	}
+}
+
+func TestAnswersAreSavedBeforeTheRoundEnds(t *testing.T) {
+	g := newTestGame(t, nil)
+	g.audio = testAudio()
+	g.question = bondQ(8, 3)
+	g.question.DisabledNumbers = map[int]bool{}
+	g.handleNumberInput(5, 5)
+	if got := LoadSave().Facts["bond:8:3"].Seen; got != 1 {
+		t.Fatalf("saved seen = %d, want 1", got)
 	}
 }
