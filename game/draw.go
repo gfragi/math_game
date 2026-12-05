@@ -39,24 +39,32 @@ func NewRenderer() (*Renderer, error) {
 	return r, nil
 }
 
-func (r *Renderer) DrawText(dst *ebiten.Image, str string, x, y float64, size string, clr color.Color, align text.Align) {
-	var face *text.GoTextFace
+func (r *Renderer) face(size string) *text.GoTextFace {
 	switch size {
 	case "title":
-		face = r.faceTitle
+		return r.faceTitle
 	case "large":
-		face = r.faceLarge
+		return r.faceLarge
 	case "medium":
-		face = r.faceMedium
-	default:
-		face = r.faceSmall
+		return r.faceMedium
 	}
+	return r.faceSmall
+}
+
+func (r *Renderer) DrawText(dst *ebiten.Image, str string, x, y float64, size string, clr color.Color, align text.Align) {
+	face := r.face(size)
 
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(x, y)
 	op.ColorScale.ScaleWithColor(clr)
 	op.PrimaryAlign = align
 	text.Draw(dst, str, face, op)
+}
+
+// TextWidth is how wide str is when drawn at the given size.
+func (r *Renderer) TextWidth(str, size string) float64 {
+	w, _ := text.Measure(str, r.face(size), 0)
+	return w
 }
 
 // DrawPlayTriangle renders a right-facing play arrow

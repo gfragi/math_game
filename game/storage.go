@@ -10,6 +10,10 @@ type SaveData struct {
 	BakeryUnlocked  bool        `json:"bakery_unlocked"`
 	LevelHighScores map[int]int `json:"level_high_scores"`
 	VoiceOff        bool        `json:"voice_off,omitempty"` // Greek narration muted by the player
+
+	// Facts holds per-question results for the parent/teacher view (see stats.go).
+	// Older saves have none; the view starts filling in from the next round.
+	Facts map[string]FactStat `json:"facts,omitempty"`
 }
 
 func DefaultSaveData() SaveData {
@@ -17,6 +21,7 @@ func DefaultSaveData() SaveData {
 		TotalStars:      0,
 		BakeryUnlocked:  false,
 		LevelHighScores: make(map[int]int),
+		Facts:           make(map[string]FactStat),
 	}
 }
 
@@ -24,6 +29,9 @@ func DefaultSaveData() SaveData {
 func normalizeSave(save SaveData) SaveData {
 	if save.LevelHighScores == nil {
 		save.LevelHighScores = make(map[int]int)
+	}
+	if save.Facts == nil {
+		save.Facts = make(map[string]FactStat)
 	}
 	// Saves from before diamonds existed: start from the stars already earned
 	if save.Diamonds == 0 && save.TotalStars > 0 {

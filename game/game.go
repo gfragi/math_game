@@ -137,6 +137,8 @@ type Game struct {
 	prevState         GameState // screen to return to when the help overlay closes
 	lockHintTimer     int
 	lockHintMsg       string
+	parentHold        int    // frames the grown-ups button has been held
+	parentUnit        UnitID // unit shown in the parent view
 
 	// Timers
 	wobbleTimer  int
@@ -341,6 +343,14 @@ func (g *Game) Update() error {
 		}
 	}
 
+	if g.state == StateParent {
+		g.updateParent(fmx, fmy, clicked)
+		return nil
+	}
+	if g.state == StateThemeSelect && g.updateParentGate(fmx, fmy, clicked) {
+		return nil
+	}
+
 	if g.state == StateHelp {
 		if clicked {
 			g.audio.PlayClick()
@@ -503,6 +513,8 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 	}
 
 	if val == g.question.CorrectAnswer {
+		g.saveData.RecordAnswered(g.question)
+		SaveGame(g.saveData) // keep the parent view's data even if the round is left unfinished
 		g.audio.PlayCorrect()
 		if g.question.Attempts == 0 {
 			g.starGrades[g.currentRound] = 2
@@ -518,6 +530,7 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 		g.voice.Say([]string{voice.Praise1, voice.Praise2, voice.Praise3}[rand.Intn(3)])
 		g.spawnCelebrationConfetti()
 	} else {
+		g.saveData.RecordWrong(g.question, val)
 		g.audio.PlayWrong()
 		g.question.Attempts++
 		g.question.DisabledNumbers[val] = true
@@ -655,6 +668,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.drawPlaying(screen)
 	case StateRoundSuccess:
 		g.drawRoundSuccess(screen)
+	case StateParent:
+		g.drawParent(screen)
 	case StateHelp:
 		switch g.prevState {
 		case StateThemeSelect:
@@ -795,6 +810,8 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 			g.renderer.DrawGem(screen, px+pillW-30, py+pillH/2, 12)
 		}
 	}
+
+	g.drawParentGate(screen)
 
 	// Lock hint banner if clicked
 	if g.lockHintTimer > 0 {
