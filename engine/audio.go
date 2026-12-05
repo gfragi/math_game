@@ -34,6 +34,10 @@ func NewAudioManager() *AudioManager {
 	return am
 }
 
+// Context is the shared audio context, for players outside the engine
+// (for example a narrator playing voice clips).
+func (a *AudioManager) Context() *audio.Context { return a.ctx }
+
 func (a *AudioManager) initSounds() {
 	a.sndClick = synthesizeTone(880, 0.05, 0.2, "pop")
 	a.sndWrong = synthesizeWobble(220, 160, 0.35, 0.25)
