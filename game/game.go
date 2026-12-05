@@ -13,8 +13,6 @@ import (
 )
 
 const (
-	ScreenWidth   = 1280
-	ScreenHeight  = 720
 	RoundsPerGame = 5
 
 	// LevelPassStars is how many stars (gold + silver) out of 5 a level needs
@@ -100,17 +98,11 @@ func themeCardRect(i int) Button {
 	return Button{X: startX + float64(col)*(cardW+gapX), Y: 196.0 + float64(row)*(cardH+gapY), W: cardW, H: cardH}
 }
 
-type Button struct {
-	X, Y, W, H float64
-	Label      string
-	Tag        int
-}
-
-func (b Button) Contains(px, py float64) bool {
-	return px >= b.X && px <= b.X+b.W && py >= b.Y && py <= b.Y+b.H
-}
-
 type Game struct {
+	// OnExit, when set, adds an «Αρχή» button on the world screen that
+	// returns to the app's subject picker.
+	OnExit func()
+
 	state            GameState
 	theme            *Theme
 	unit             UnitID
@@ -198,6 +190,12 @@ func NewGame() (*Game, error) {
 
 	return g, nil
 }
+
+// exitButton is the «Αρχή» button, top-left on the world screen.
+func exitButton() Button { return Button{X: 25, Y: 24, W: 135, H: 52, Label: "Αρχή"} }
+
+// Show returns to the world screen; the app calls it when the child picks math.
+func (g *Game) Show() { g.state = StateThemeSelect }
 
 func (g *Game) isThemeUnlocked(th *Theme) bool {
 	if th.ID == ThemeBakery && g.saveData.BakeryUnlocked {
@@ -325,6 +323,11 @@ func (g *Game) Update() error {
 
 	if g.state == StateParent {
 		g.updateParent(fmx, fmy, clicked)
+		return nil
+	}
+	if g.state == StateThemeSelect && clicked && g.OnExit != nil && exitButton().Contains(fmx, fmy) {
+		g.audio.PlayClick()
+		g.OnExit()
 		return nil
 	}
 	if g.state == StateThemeSelect && g.updateParentGate(fmx, fmy, clicked) {
@@ -664,7 +667,7 @@ func (g *Game) drawTopBar(screen *ebiten.Image) {
 
 	g.renderer.DrawText(screen, g.theme.Name, ScreenWidth/2, 25, "large", g.theme.PrimaryColor, text.AlignCenter)
 
-	g.renderer.DrawStarMeter(screen, ScreenWidth-285, 42, g.starGrades)
+	g.renderer.DrawStarMeter(screen, ScreenWidth-285, 42, g.starGrades[:])
 	g.renderer.DrawText(screen, fmt.Sprintf("%d/%d", g.currentRound+1, RoundsPerGame), ScreenWidth-45, 31, "small", g.theme.TextColor, text.AlignStart)
 }
 
@@ -682,7 +685,9 @@ func (g *Game) drawNavButton(screen *ebiten.Image, btn Button, iconType string, 
 
 	iconX := btn.X + 24
 	iconY := btn.Y + btn.H/2
-	if iconType == "list" {
+	if iconType == "home" {
+		g.renderer.DrawHomeIcon(screen, iconX, iconY, 12, border)
+	} else if iconType == "list" {
 		g.renderer.DrawListIcon(screen, iconX, iconY, 10, border)
 	} else if iconType == "palette" {
 		g.renderer.DrawPaletteIcon(screen, iconX, iconY, 11, border)
@@ -707,6 +712,11 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 	g.drawHelpButton(screen, g.helpButton(), color.RGBA{30, 70, 150, 255})
 
 	mx, my := ebiten.CursorPosition()
+
+	if g.OnExit != nil {
+		b := exitButton()
+		g.drawNavButton(screen, b, "home", color.RGBA{30, 70, 150, 255}, b.Contains(float64(mx), float64(my)))
+	}
 
 	for i, id := range ThemeOrder {
 		th := Themes[id]

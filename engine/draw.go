@@ -1,4 +1,4 @@
-package game
+package engine
 
 import (
 	"bytes"
@@ -21,6 +21,7 @@ type Renderer struct {
 	faceLarge  *text.GoTextFace
 	faceMedium *text.GoTextFace
 	faceSmall  *text.GoTextFace
+	faceHuge   *text.GoTextFace // big letters for reading games
 }
 
 func NewRenderer() (*Renderer, error) {
@@ -35,12 +36,15 @@ func NewRenderer() (*Renderer, error) {
 		faceLarge:  &text.GoTextFace{Source: src, Size: 26},
 		faceMedium: &text.GoTextFace{Source: src, Size: 21},
 		faceSmall:  &text.GoTextFace{Source: src, Size: 16},
+		faceHuge:   &text.GoTextFace{Source: src, Size: 64},
 	}
 	return r, nil
 }
 
 func (r *Renderer) face(size string) *text.GoTextFace {
 	switch size {
+	case "huge":
+		return r.faceHuge
 	case "title":
 		return r.faceTitle
 	case "large":
@@ -59,6 +63,11 @@ func (r *Renderer) DrawText(dst *ebiten.Image, str string, x, y float64, size st
 	op.ColorScale.ScaleWithColor(clr)
 	op.PrimaryAlign = align
 	text.Draw(dst, str, face, op)
+}
+
+// DrawTextWith draws str with caller-set options (alignment, position).
+func (r *Renderer) DrawTextWith(dst *ebiten.Image, str, size string, op *text.DrawOptions) {
+	text.Draw(dst, str, r.face(size), op)
 }
 
 // TextWidth is how wide str is when drawn at the given size.
@@ -510,8 +519,8 @@ func (r *Renderer) DrawMascot(screen *ebiten.Image, themeID ThemeID, x, y float6
 }
 
 // DrawStarMeter displays 5 quality stars (Gold, Silver, or Gray)
-func (r *Renderer) DrawStarMeter(screen *ebiten.Image, startX, startY float64, grades [RoundsPerGame]int) {
-	for i := 0; i < RoundsPerGame; i++ {
+func (r *Renderer) DrawStarMeter(screen *ebiten.Image, startX, startY float64, grades []int) {
+	for i := 0; i < len(grades); i++ {
 		x := startX + float64(i)*46.0
 		y := startY
 
