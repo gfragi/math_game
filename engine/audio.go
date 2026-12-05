@@ -10,6 +10,9 @@ import (
 
 const sampleRate = 44100
 
+// SampleRate is the audio context's rate; clips are decoded to it.
+const SampleRate = sampleRate
+
 // AudioManager synthesizes and plays procedural audio cues without external assets.
 type AudioManager struct {
 	ctx           *audio.Context

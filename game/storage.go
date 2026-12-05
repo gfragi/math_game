@@ -11,6 +11,7 @@ type SaveData struct {
 	Diamonds        int         `json:"diamonds"`    // 1 per gold star, always adds up; unlocks worlds
 	BakeryUnlocked  bool        `json:"bakery_unlocked"`
 	LevelHighScores map[int]int `json:"level_high_scores"`
+	VoiceOff        bool        `json:"voice_off,omitempty"` // Greek narration muted by the player
 
 	// Facts holds per-question results for the parent/teacher view (see stats.go).
 	// Older saves have none; the view starts filling in from the next round.

@@ -10,6 +10,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+
+	"school_games/game/voice"
 )
 
 const (
@@ -114,8 +116,10 @@ type Game struct {
 	question         Question
 	nextCountOrder   int
 
-	renderer *Renderer
-	audio    *AudioManager
+	renderer  *Renderer
+	audio     *AudioManager
+	voice     *Narrator
+	lastState GameState // state seen last tick, to speak a line on entering a screen
 
 	// Persistence / Save data
 	saveData          SaveData
@@ -140,6 +144,7 @@ type Game struct {
 	btnHome    Button
 	btnTheme   Button
 	btnHelp    Button
+	btnVoice   Button
 	btnReplay  Button
 	btnLevels  Button
 	btnNextLvl Button
@@ -155,6 +160,8 @@ func NewGame() (*Game, error) {
 	}
 	snd := NewAudioManager()
 	save := LoadSave()
+	nar := NewNarrator(snd.Context())
+	nar.Enabled = !save.VoiceOff
 
 	g := &Game{
 		state:        StateThemeSelect,
@@ -162,11 +169,14 @@ func NewGame() (*Game, error) {
 		mode:         ModeCount,
 		renderer:     rnd,
 		audio:        snd,
+		voice:        nar,
+		lastState:    -1,
 		saveData:     save,
 		wobbleBtnIdx: -1,
 		btnHome:      Button{X: 25, Y: 18, W: 135, H: 48, Label: "Επίπεδα"},
 		btnTheme:     Button{X: 175, Y: 18, W: 130, H: 48, Label: "Κόσμοι"},
 		btnHelp:      Button{X: 320, Y: 18, W: 60, H: 48, Label: "?"},
+		btnVoice:     Button{X: 395, Y: 18, W: 60, H: 48}, // GUESS: placement, check it doesn't crowd the world name
 	}
 
 	btnW := 88.0
@@ -234,6 +244,13 @@ func (g *Game) loadQuestion() {
 	g.nextCountOrder = 1
 	g.wobbleTimer = 0
 	g.wobbleBtnIdx = -1
+	g.sayQuestion()
+}
+
+// sayQuestion speaks the current prompt and its sub-prompt (or latest hint).
+func (g *Game) sayQuestion() {
+	keys := append([]string{}, g.question.PromptVoice...)
+	g.voice.Say(append(keys, g.question.SubVoice...)...)
 }
 
 func (g *Game) onRoundComplete() {
@@ -289,6 +306,9 @@ func (g *Game) Update() error {
 		clicked = true
 	}
 
+	g.voice.Update()
+	defer g.speakOnEnter()
+
 	if g.wobbleTimer > 0 {
 		g.wobbleTimer--
 	}
@@ -326,6 +346,7 @@ func (g *Game) Update() error {
 		return nil
 	}
 	if g.state == StateThemeSelect && clicked && g.OnExit != nil && exitButton().Contains(fmx, fmy) {
+		g.voice.Stop()
 		g.audio.PlayClick()
 		g.OnExit()
 		return nil
@@ -339,6 +360,10 @@ func (g *Game) Update() error {
 			g.audio.PlayClick()
 			g.state = g.prevState
 		}
+		return nil
+	}
+	if clicked && g.voiceButtonVisible() && g.voiceButton().Contains(fmx, fmy) {
+		g.toggleVoice()
 		return nil
 	}
 	if clicked && g.helpButtonVisible() && g.helpButton().Contains(fmx, fmy) {
@@ -389,6 +414,7 @@ func (g *Game) updateThemeSelect(mx, my float64, clicked bool) {
 			needed := th.RequiredDiamonds - g.saveData.Diamonds
 			g.lockHintTimer = 180
 			g.lockHintMsg = fmt.Sprintf("Χρειάζεσαι ακόμα %d διαμάντια για «%s»!", needed, th.Name)
+			g.voice.Say(voice.LockWorld)
 			return
 		}
 		g.audio.PlayClick()
@@ -431,6 +457,7 @@ func (g *Game) updateLevelSelect(mx, my float64, clicked bool) {
 			g.audio.PlayWrong()
 			g.lockHintTimer = 180
 			g.lockHintMsg = fmt.Sprintf("Μάζεψε %d αστέρια στο Επίπεδο %d για να ανοίξει!", LevelPassStars, i)
+			g.voice.Say(voice.LockLevelA, voice.N(LevelPassStars), voice.LockLevelB)
 			return
 		}
 		g.audio.PlayClick()
@@ -445,6 +472,11 @@ func (g *Game) updatePlaying(mx, my float64, clicked bool) {
 		return
 	}
 
+	if clicked && (promptBubble.Contains(mx, my) || replayButton.Contains(mx, my) || mascotArea.Contains(mx, my)) {
+		g.sayQuestion()
+		return
+	}
+
 	if g.question.Mode == ModeCount && clicked {
 		for i := range g.question.Items {
 			it := &g.question.Items[i]
@@ -453,6 +485,9 @@ func (g *Game) updatePlaying(mx, my float64, clicked bool) {
 				it.Tapped = true
 				it.TapOrder = g.nextCountOrder
 				g.audio.PlayCount(g.nextCountOrder)
+				if g.nextCountOrder <= voice.MaxNumber {
+					g.voice.Say(voice.N(g.nextCountOrder)) // the child hears the count
+				}
 				g.nextCountOrder++
 				g.spawnItemSparkles(it.X, it.Y, g.theme.ItemColor)
 				return
@@ -496,6 +531,7 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 		}
 
 		g.successTimer = 50
+		g.voice.Say([]string{voice.Praise1, voice.Praise2, voice.Praise3}[rand.Intn(3)])
 		g.spawnCelebrationConfetti()
 	} else {
 		g.saveData.RecordWrong(g.question, val)
@@ -509,24 +545,33 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 		case ModeBondsSmall, ModeBondsAll:
 			if g.question.Attempts == 1 {
 				g.question.SubPrompt = fmt.Sprintf("Όχι %d! Κοίταξε τις κενές θέσεις στον πίνακα!", val)
+				g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintBond1}
 			} else {
 				g.question.SubPrompt = fmt.Sprintf("Σκέψου: πόσα θέλει το %d για να φτάσει το %d;", g.question.PartA, g.question.TargetTotal)
+				g.question.SubVoice = []string{voice.HintBond2A, voice.N(g.question.PartA), voice.HintBond2B, voice.N(g.question.TargetTotal)}
 			}
 		case ModeFillTen:
 			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε πόσες κενές θέσεις έχει το κουτί των 10!", val)
+			g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintFill}
 		case ModeCount:
 			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Πάτησε πάνω σε κάθε αντικείμενο για να τα μετρήσεις ένα-ένα!", val)
+			g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintCount}
 		case ModeCompare:
 			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Σύγκρινε προσεκτικά ποια ομάδα έχει τα περισσότερα!", val)
+			g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintCompare}
 		case ModeFamilies:
 			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Κοίτα την πρόσθεση: ποιος αριθμός λείπει;", val)
+			g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintFam}
 		case ModeAdd, ModeSub, ModeStory, ModeMixed:
 			if g.question.OpSymbol == "+" {
 				g.question.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε όλα τα %s και από τις δύο ομάδες!", val, g.theme.ItemNamePlural)
+				g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintAddA, voice.Item(themeVoiceKey(g.theme), 2), voice.HintAddB}
 			} else {
 				g.question.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε μόνο όσα δεν έχουν κόκκινο Χ!", val)
+				g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintSub}
 			}
 		}
+		g.voice.Say(g.question.SubVoice...) // only the new hint; the prompt is unchanged
 	}
 }
 
@@ -664,6 +709,7 @@ func (g *Game) drawTopBar(screen *ebiten.Image) {
 	g.drawNavButton(screen, g.btnHome, "list", g.theme.PrimaryColor, hHome)
 	g.drawNavButton(screen, g.btnTheme, "palette", g.theme.PrimaryColor, hTheme)
 	g.drawHelpButton(screen, g.btnHelp, g.theme.PrimaryColor)
+	g.drawVoiceButton(screen, g.btnVoice, g.theme.PrimaryColor)
 
 	g.renderer.DrawText(screen, g.theme.Name, ScreenWidth/2, 25, "large", g.theme.PrimaryColor, text.AlignCenter)
 
@@ -710,6 +756,7 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 	g.renderer.DrawText(screen, fmt.Sprintf("Διαμάντια: %d", g.saveData.Diamonds), pillX+pillW/2+12, pillY+8, "medium", color.RGBA{30, 80, 150, 255}, text.AlignCenter)
 
 	g.drawHelpButton(screen, g.helpButton(), color.RGBA{30, 70, 150, 255})
+	g.drawVoiceButton(screen, g.voiceButton(), color.RGBA{30, 70, 150, 255})
 
 	mx, my := ebiten.CursorPosition()
 
@@ -864,6 +911,9 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 
 	g.renderer.DrawText(screen, g.question.Prompt, bubbleX+bubbleW/2, bubbleY+14, "large", g.theme.PrimaryColor, text.AlignCenter)
 	g.renderer.DrawText(screen, g.question.SubPrompt, bubbleX+bubbleW/2, bubbleY+52, "medium", color.RGBA{100, 110, 120, 255}, text.AlignCenter)
+	if g.voice.Enabled {
+		g.drawReplayButton(screen)
+	}
 
 	switch g.question.Mode {
 	case ModeCount:

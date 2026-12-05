@@ -56,6 +56,8 @@ type CountItem struct {
 type Question struct {
 	Prompt          string
 	SubPrompt       string
+	PromptVoice     []string // voice clips for Prompt (see game/voice)
+	SubVoice        []string // voice clips for SubPrompt; replaced by hints
 	CorrectAnswer   int
 	TargetTotal     int
 	PartA           int

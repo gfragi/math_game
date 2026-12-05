@@ -94,6 +94,9 @@ func (r *Renderer) DrawPlayTriangle(screen *ebiten.Image, cx, cy, size float64, 
 	screen.DrawTriangles(vs, is, emptySubImage, nil)
 }
 
+// FillPoly fills a closed polygon given as x,y pairs (for icons drawn outside engine).
+func FillPoly(screen *ebiten.Image, clr color.RGBA, pts ...float64) { fillPoly(screen, clr, pts...) }
+
 // fillPoly fills a closed polygon given as x,y pairs.
 func fillPoly(screen *ebiten.Image, clr color.RGBA, pts ...float64) {
 	var path vector.Path

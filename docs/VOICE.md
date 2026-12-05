@@ -1,0 +1,68 @@
+# Greek voice prompts (Φωνή)
+
+Every instruction the child sees is also spoken in Greek, from audio clips
+that ship inside the game. Nothing is fetched at run time, so the voice works
+offline on the web build and on macOS, and no text is sent to any service.
+
+## How it works
+
+| Piece | File | Role |
+|---|---|---|
+| Line list | `game/voice/lines.go` | Every clip: key, Greek text, note for the speaker. The single source for the game and the generator. |
+| Clips | `game/assets/voice/<key>.ogg` | Mono Ogg Vorbis, 22.05 kHz, embedded with `go:embed`. |
+| Narrator | `game/narrator.go` | Plays a queue of clips back to back. A new `Say` stops the old one. A missing clip is skipped. |
+| Wiring | `game/math.go`, `game/game.go`, `game/voice_ui.go` | Which clips each question, hint and screen says. Speaker toggle and replay button. |
+| Generator | `cmd/voicegen` | Makes clips from a TTS command or from human recordings, and exports a recording script. |
+
+**Sentences with numbers are built from pieces.** "Το 5 χωρίζεται σε 2 και ...;"
+is spoken as `Το` + `πέντε` + `χωρίζεται σε` + `δύο` + `και πόσα;`. That keeps
+the set at 105 clips (about 1.4 MB) for both units instead of several hundred
+full sentences.
+The cost is slightly choppier prosody at the joins; a human recording with a
+steady, neutral tone on the number clips hides most of it.
+
+All counted objects are neuter nouns, so the numbers use neuter forms
+(ένα, τρία, τέσσερα). A new world with a masculine or feminine object needs
+extra number clips.
+
+## What the child hears
+
+- **Question start:** the prompt, then the sub-prompt.
+- **Wrong answer:** only the new hint ("Όχι τρία! ...").
+- **Correct answer:** a short praise (Μπράβο / Σωστά / Τέλεια).
+- **Unit 2 (+/−):** "πέντε συν δύο", stories told by the world's hero, and the matching hints.
+- **Counting (level 1):** tapping an item says its number.
+- **Screens:** world list, level list, locked world or level, end of round, help card.
+- **Replay:** tap the speech bubble, the mascot, or the round speaker button.
+- **Mute:** the speaker button next to «?». The choice is saved with the progress.
+
+## Making the clips
+
+Needs Go and `ffmpeg`. Each clip is trimmed of silence and loudness-normalised.
+Existing clips are kept unless you pass `-force`.
+
+```bash
+# Placeholder robot voice (what is committed now)
+go run ./cmd/voicegen -force -tts 'espeak-ng -v el -s 135 -p 55 -w {out} {text}'
+
+# macOS built-in Greek voice
+go run ./cmd/voicegen -force -tts 'say -v Melina -o {out} {text}'
+
+# Human recordings: export the script, record one file per row, convert
+go run ./cmd/voicegen -script voice_script.csv
+go run ./cmd/voicegen -force -from ~/Desktop/recordings   # <key>.wav/.m4a/.mp3/.aiff
+
+# Redo a few clips only
+go run ./cmd/voicegen -force -from ~/Desktop/recordings -only n03,bond_and
+```
+
+Tips for recording: one take per file, a quiet room, the phone or Mac about
+20 cm away, and a calm, warm tone. Number clips (`n00`…`n10`) and the short
+joining clips (`bond_the`, `bond_split`, `or`, …) should sound flat, like the
+middle of a sentence, so they join smoothly.
+
+## Tests
+
+`go test ./game/` checks that every question asks only for known clips, that
+every line has a clip that decodes, and that the help clip's "4 stars" still
+matches `LevelPassStars`.

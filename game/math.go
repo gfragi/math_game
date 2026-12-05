@@ -5,6 +5,8 @@ import (
 	"math"
 	"math/rand"
 	"time"
+
+	"school_games/game/voice"
 )
 
 func init() {
@@ -13,6 +15,7 @@ func init() {
 
 // GenerateQuestion creates an educational question for 1st grade math
 func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
+	tv := themeVoiceKey(theme)
 	q := Question{
 		Mode:            mode,
 		DisabledNumbers: make(map[int]bool),
@@ -31,6 +34,8 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		q.CorrectAnswer = count
 		q.Prompt = fmt.Sprintf("Μέτρησε πόσα %s βλέπεις!", theme.ItemNamePlural)
 		q.SubPrompt = "Πάτησε πάνω τους για να μετρήσεις και διάλεξε τον σωστό αριθμό!"
+		q.PromptVoice = []string{voice.CountPrompt(tv)}
+		q.SubVoice = []string{voice.CountSub}
 
 		// Scattered items for tapping
 		q.Items = generateScatteredItems(count, 380, 200, 520, 260)
@@ -54,12 +59,16 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		q.CorrectAnswer = partB
 
 		q.Prompt = fmt.Sprintf("Το %d χωρίζεται σε %d και ...;", target, partA)
+		q.PromptVoice = []string{voice.BondThe, voice.N(target), voice.BondSplit, voice.N(partA), voice.BondAnd}
 		if partA == target {
 			q.SubPrompt = fmt.Sprintf("Έχουμε ήδη και τα %d! Πόσα ακόμη χρειαζόμαστε;", target)
+			q.SubVoice = []string{voice.BondFullA, voice.N(target), voice.BondFullB}
 		} else if partA == 0 {
 			q.SubPrompt = fmt.Sprintf("Έχουμε 0! Πόσα θέλουμε για να φτάσουμε το %d;", target)
+			q.SubVoice = []string{voice.BondZero, voice.N(target)}
 		} else {
 			q.SubPrompt = fmt.Sprintf("Βρες το μαγικό ζευγαράκι για να φτάσουμε το %d!", target)
+			q.SubVoice = []string{voice.BondPair, voice.N(target)}
 		}
 
 	case ModeBondsAll:
@@ -81,12 +90,16 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		q.CorrectAnswer = partB
 
 		q.Prompt = fmt.Sprintf("Το %d χωρίζεται σε %d και ...;", target, partA)
+		q.PromptVoice = []string{voice.BondThe, voice.N(target), voice.BondSplit, voice.N(partA), voice.BondAnd}
 		if partA == target {
 			q.SubPrompt = fmt.Sprintf("Έχουμε ήδη και τα %d! Πόσα ακόμη χρειαζόμαστε;", target)
+			q.SubVoice = []string{voice.BondFullA, voice.N(target), voice.BondFullB}
 		} else if partA == 0 {
 			q.SubPrompt = fmt.Sprintf("Έχουμε 0! Πόσα θέλουμε για να φτάσουμε το %d;", target)
+			q.SubVoice = []string{voice.BondZero, voice.N(target)}
 		} else {
 			q.SubPrompt = fmt.Sprintf("Βρες το μαγικό ζευγαράκι για να φτάσουμε το %d!", target)
+			q.SubVoice = []string{voice.BondPair, voice.N(target)}
 		}
 
 	case ModeFillTen:
@@ -103,9 +116,13 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		if missing == 0 {
 			q.Prompt = "Το κουτί των 10 είναι ήδη γεμάτο! Πόσα λείπουν;"
 			q.SubPrompt = "Σκέψου αν λείπει κάποιο ή αν είναι 0!"
+			q.PromptVoice = []string{voice.FillFull}
+			q.SubVoice = []string{voice.FillFullSub}
 		} else {
 			q.Prompt = fmt.Sprintf("Έχουμε %d στο κουτί των 10. Πόσα λείπουν;", filled)
 			q.SubPrompt = "Κοίταξε τις κενές θέσεις στο κουτί για να συμπληρώσεις το 10!"
+			q.PromptVoice = []string{voice.FillHave, voice.N(filled), voice.FillInBox}
+			q.SubVoice = []string{voice.FillSub}
 		}
 
 	case ModeCompare:
@@ -119,10 +136,12 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		q.CompareA = a
 		q.CompareB = b
 		q.CompareIsMore = isMore
+		q.SubVoice = []string{voice.CompareSub, voice.N(a), voice.Or, voice.N(b)}
 
 		if isMore {
 			q.Prompt = fmt.Sprintf("Ποιος αριθμός είναι ΜΕΓΑΛΥΤΕΡΟΣ (%s);", theme.ItemNamePlural)
 			q.SubPrompt = fmt.Sprintf("Σύγκρινε: %d ή %d;", a, b)
+			q.PromptVoice = []string{voice.CompareMore}
 			if a > b {
 				q.CorrectAnswer = a
 			} else {
@@ -131,6 +150,7 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		} else {
 			q.Prompt = fmt.Sprintf("Ποιος αριθμός είναι ΜΙΚΡΟΤΕΡΟΣ (%s);", theme.ItemNamePlural)
 			q.SubPrompt = fmt.Sprintf("Σύγκρινε: %d ή %d;", a, b)
+			q.PromptVoice = []string{voice.CompareLess}
 			if a < b {
 				q.CorrectAnswer = a
 			} else {
@@ -147,6 +167,8 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		setAddition(&q, rand.Intn(maxTotal-1)+2, true)
 		q.Prompt = fmt.Sprintf("Πόσα είναι %d + %d;", q.PartA, q.PartB)
 		q.SubPrompt = fmt.Sprintf("Ένωσε τις δύο ομάδες με τα %s και βρες πόσα είναι όλα μαζί!", theme.ItemNamePlural)
+		q.PromptVoice = []string{voice.AddHowMany, voice.N(q.PartA), voice.Plus, voice.N(q.PartB)}
+		q.SubVoice = []string{voice.AddSubA, voice.Item(tv, 2), voice.AddSubB}
 
 	case ModeSub:
 		maxTotal := 10
@@ -161,6 +183,14 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		}
 		q.Prompt = fmt.Sprintf("Είχαμε %d %s. %s Πόσα έμειναν;", q.PartA, theme.ItemNamePlural, gone)
 		q.SubPrompt = fmt.Sprintf("Μέτρησε όσα δεν έχουν Χ:  %d - %d = ;", q.PartA, q.PartB)
+		q.PromptVoice = []string{voice.SubHad, voice.N(q.PartA), voice.Item(tv, q.PartA)}
+		if q.PartB == 1 {
+			q.PromptVoice = append(q.PromptVoice, voice.SubGone1)
+		} else {
+			q.PromptVoice = append(q.PromptVoice, voice.SubGone, voice.N(q.PartB))
+		}
+		q.PromptVoice = append(q.PromptVoice, voice.SubLeft)
+		q.SubVoice = []string{voice.SubSub}
 
 	case ModeFamilies:
 		// Fact families: if 4 + 3 = 7, then 7 - 3 = ?
@@ -173,6 +203,9 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 		q.OpSymbol = "-"
 		q.Prompt = fmt.Sprintf("Αν %d + %d = %d, τότε πόσο κάνει %d - %d;", q.PartA, q.PartB, total, total, q.PartB)
 		q.SubPrompt = "Η αφαίρεση είναι το αντίστροφο της πρόσθεσης!"
+		q.PromptVoice = []string{voice.FamIf, voice.N(q.PartA), voice.Plus, voice.N(q.PartB), voice.Equals, voice.N(total),
+			voice.FamThen, voice.N(total), voice.Minus, voice.N(q.PartB)}
+		q.SubVoice = []string{voice.FamSub}
 
 	case ModeStory:
 		// Short story told by the world's hero, in the first person so it fits every mascot
@@ -185,6 +218,13 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 			}
 			q.Prompt = fmt.Sprintf("%s: «Είχα %s και βρήκα %s!»", theme.MascotName, theme.ItemCount(q.PartA), more)
 			q.SubPrompt = fmt.Sprintf("Πόσα %s έχει τώρα;  (%d + %d = ;)", theme.ItemNamePlural, q.PartA, q.PartB)
+			q.PromptVoice = []string{voice.Mascot(tv), voice.StoryHad, voice.N(q.PartA), voice.Item(tv, q.PartA)}
+			if q.PartB == 1 {
+				q.PromptVoice = append(q.PromptVoice, voice.StoryFound1)
+			} else {
+				q.PromptVoice = append(q.PromptVoice, voice.StoryFound, voice.N(q.PartB))
+			}
+			q.SubVoice = []string{voice.StoryHow, voice.Item(tv, 2), voice.StoryNow}
 		} else {
 			setSubtraction(&q, total, rand.Intn(total-1)+1)
 			gave := fmt.Sprintf("τα %d", q.PartB)
@@ -193,6 +233,13 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 			}
 			q.Prompt = fmt.Sprintf("%s: «Είχα %d %s και χάρισα %s!»", theme.MascotName, q.PartA, theme.ItemNamePlural, gave)
 			q.SubPrompt = fmt.Sprintf("Πόσα %s έμειναν;  (%d - %d = ;)", theme.ItemNamePlural, q.PartA, q.PartB)
+			q.PromptVoice = []string{voice.Mascot(tv), voice.StoryHad, voice.N(q.PartA), voice.Item(tv, q.PartA)}
+			if q.PartB == 1 {
+				q.PromptVoice = append(q.PromptVoice, voice.StoryGave1)
+			} else {
+				q.PromptVoice = append(q.PromptVoice, voice.StoryGave, voice.N(q.PartB))
+			}
+			q.SubVoice = []string{voice.StoryHow, voice.Item(tv, 2), voice.StoryLeft}
 		}
 
 	case ModeMixed:
@@ -201,10 +248,14 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 			setAddition(&q, total, true)
 			q.Prompt = fmt.Sprintf("Γρήγορος υπολογισμός: %d + %d = ;", q.PartA, q.PartB)
 			q.SubPrompt = "Πρόσεξε το σύμβολο: εδώ ενώνουμε!"
+			q.PromptVoice = []string{voice.MixedQuick, voice.N(q.PartA), voice.Plus, voice.N(q.PartB), voice.HowMuch}
+			q.SubVoice = []string{voice.MixedPlus}
 		} else {
 			setSubtraction(&q, total, rand.Intn(total+1))
 			q.Prompt = fmt.Sprintf("Γρήγορος υπολογισμός: %d - %d = ;", q.PartA, q.PartB)
 			q.SubPrompt = "Πρόσεξε το σύμβολο: εδώ βγάζουμε!"
+			q.PromptVoice = []string{voice.MixedQuick, voice.N(q.PartA), voice.Minus, voice.N(q.PartB), voice.HowMuch}
+			q.SubVoice = []string{voice.MixedMinus}
 		}
 	}
 
@@ -301,4 +352,22 @@ func generateGroupItems(count int, startX, startY, width, height float64) []Coun
 		}
 	}
 	return items
+}
+
+// themeVoiceKey maps a world to its key in game/voice.
+func themeVoiceKey(t *Theme) string {
+	switch t.ID {
+	case ThemeSpace:
+		return voice.ThemeSpace
+	case ThemeBakery:
+		return voice.ThemeBakery
+	case ThemeDino:
+		return voice.ThemeDino
+	case ThemePirate:
+		return voice.ThemePirate
+	case ThemeUnicorn:
+		return voice.ThemeUnicorn
+	default:
+		return voice.ThemeForest
+	}
 }
