@@ -347,7 +347,6 @@ func (g *Game) Update() error {
 	}
 	if g.state == StateThemeSelect && clicked && g.OnExit != nil && exitButton().Contains(fmx, fmy) {
 		g.voice.Stop()
-		g.lastState = -1 // speak the world prompt again on return
 		g.audio.PlayClick()
 		g.OnExit()
 		return nil
