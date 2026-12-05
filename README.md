@@ -81,7 +81,7 @@ go run .
 
 ## 🔁 CI & Αυτόματο Deploy
 
-Το workflow [`.github/workflows/ci-deploy.yml`](.github/workflows/ci-deploy.yml) τρέχει σε κάθε push και PR:
+Το workflow [`.github/workflows/ci-deploy.yml`](.github/workflows/ci-deploy.yml) τρέχει σε κάθε push στο `main` και σε κάθε PR:
 
 - `go vet` + `go test ./...`, και build του `web/game.wasm`
 - **push στο `main`** → deploy στο live site (mikroi-mathimatikoi.web.app)

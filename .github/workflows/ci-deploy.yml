@@ -1,6 +1,6 @@
 # CI + Firebase Hosting deploy for «Μικροί Μαθηματικοί».
 #
-# - Every push and PR: go vet + go test, then build the WASM bundle.
+# - Every push to main and every PR: go vet + go test, then build the WASM bundle.
 # - Push to main: deploy the bundle to the live site.
 # - PR from this repo: deploy to a temporary preview channel and comment the URL on the PR.
 #
@@ -18,6 +18,14 @@ on:
 
 permissions:
   contents: read
+
+# One run per PR / branch at a time, covering build *and* deploy, so an older
+# run can never deploy over a newer one. PR runs cancel superseded runs;
+# main runs queue (GitHub keeps only the newest pending run, so the latest
+# commit always ends up live).
+concurrency:
+  group: ci-deploy-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FIREBASE_PROJECT_ID: mikroi-mathimatikoi
@@ -62,9 +70,6 @@ jobs:
     environment:
       name: production
       url: https://mikroi-mathimatikoi.web.app
-    concurrency:
-      group: firebase-live
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
 
@@ -89,9 +94,6 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
-    concurrency:
-      group: firebase-preview-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
 
