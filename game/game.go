@@ -29,12 +29,60 @@ type Level struct {
 	Desc  string
 }
 
-var Levels = []Level{
-	{ModeCount, "1. Μέτρησε ως το 10!", "Μαθαίνουμε να μετράμε αντικείμενα (1 ως 10)"},
-	{ModeBondsSmall, "2. Ζευγαράκια ως το 5", "Ανάλυση των μικρών αριθμών (2, 3, 4, 5 & το 0)"},
-	{ModeBondsAll, "3. Ζευγαράκια 6 ως 10", "Ανάλυση όλων των αριθμών (6, 7, 8, 9, 10 & το 0)"},
-	{ModeFillTen, "4. Συμπλήρωσε το 10", "Πόσα λείπουν για να γεμίσει το κουτί των 10;"},
-	{ModeCompare, "5. Περισσότερα ή Λιγότερα;", "Συγκρίνουμε ποσότητες & αριθμούς (0 ως 10)"},
+// Unit is one teaching unit (Ενότητα) with its levels, playable in every world.
+type Unit struct {
+	ID     UnitID
+	Title  string
+	Levels []Level
+}
+
+var Units = []Unit{
+	{UnitNumbers10, "Αριθμοί ως το 10", []Level{
+		{ModeCount, "1. Μέτρησε ως το 10!", "Μαθαίνουμε να μετράμε αντικείμενα (1 ως 10)"},
+		{ModeBondsSmall, "2. Ζευγαράκια ως το 5", "Ανάλυση των μικρών αριθμών (2, 3, 4, 5 & το 0)"},
+		{ModeBondsAll, "3. Ζευγαράκια 6 ως 10", "Ανάλυση όλων των αριθμών (6, 7, 8, 9, 10 & το 0)"},
+		{ModeFillTen, "4. Συμπλήρωσε το 10", "Πόσα λείπουν για να γεμίσει το κουτί των 10;"},
+		{ModeCompare, "5. Περισσότερα ή Λιγότερα;", "Συγκρίνουμε ποσότητες & αριθμούς (0 ως 10)"},
+	}},
+	{UnitOperations10, "Πράξεις (+ και -)", []Level{
+		{ModeAdd, "1. Πρόσθεση: Ενώνουμε ομάδες", "Ενώνουμε δύο ποσότητες και βρίσκουμε πόσα είναι όλα"},
+		{ModeSub, "2. Αφαίρεση: Πόσα έμειναν;", "Βγάζουμε αντικείμενα και βρίσκουμε πόσα έμειναν"},
+		{ModeFamilies, "3. Οικογένειες πράξεων", "Η αφαίρεση είναι το αντίστροφο της πρόσθεσης"},
+		{ModeStory, "4. Προβληματάκια", "Μικρές ιστορίες με τους ήρωες των κόσμων"},
+		{ModeMixed, "5. Μικτές πράξεις (+ και -)", "Γρήγοροι υπολογισμοί πρόσθεσης & αφαίρεσης"},
+	}},
+}
+
+// unitOf returns the unit that contains the given level.
+func unitOf(m GameMode) UnitID {
+	for _, u := range Units {
+		for _, lv := range u.Levels {
+			if lv.Mode == m {
+				return u.ID
+			}
+		}
+	}
+	return UnitNumbers10
+}
+
+// levelInfo returns the level entry for a mode.
+func levelInfo(m GameMode) Level {
+	for _, u := range Units {
+		for _, lv := range u.Levels {
+			if lv.Mode == m {
+				return lv
+			}
+		}
+	}
+	return Level{}
+}
+
+// unitTabRect is the tab for unit i on the level-select screen.
+func unitTabRect(i int) Button {
+	w, gap := 340.0, 24.0
+	n := float64(len(Units))
+	startX := (float64(ScreenWidth) - (n*w + (n-1)*gap)) / 2
+	return Button{X: startX + float64(i)*(w+gap), Y: 96, W: w, H: 46}
 }
 
 // levelCardRect is the clickable card for level i (shared by update and draw).
@@ -65,6 +113,7 @@ func (b Button) Contains(px, py float64) bool {
 type Game struct {
 	state            GameState
 	theme            *Theme
+	unit             UnitID
 	mode             GameMode
 	currentRound     int
 	starGrades       [RoundsPerGame]int
@@ -169,6 +218,7 @@ func (g *Game) isLevelUnlocked(m GameMode) bool {
 
 func (g *Game) StartRound(mode GameMode) {
 	g.mode = mode
+	g.unit = unitOf(mode)
 	g.currentRound = 0
 	g.starGrades = [RoundsPerGame]int{}
 	g.totalGoldStars = 0
@@ -336,12 +386,32 @@ func (g *Game) updateThemeSelect(mx, my float64, clicked bool) {
 	}
 }
 
+func (g *Game) isUnitUnlocked(u Unit) bool {
+	return g.isLevelUnlocked(u.Levels[0].Mode)
+}
+
 func (g *Game) updateLevelSelect(mx, my float64, clicked bool) {
 	if !clicked {
 		return
 	}
-	for i, lv := range Levels {
-		if card := levelCardRect(i); !card.Contains(mx, my) {
+	for i, u := range Units {
+		if !unitTabRect(i).Contains(mx, my) {
+			continue
+		}
+		if !g.isUnitUnlocked(u) {
+			g.audio.PlayWrong()
+			g.lockHintTimer = 180
+			g.lockHintMsg = fmt.Sprintf("Μάζεψε %d αστέρια σε όλα τα επίπεδα της Ενότητας %d!", LevelPassStars, i)
+			return
+		}
+		g.audio.PlayClick()
+		g.unit = u.ID
+		g.lockHintTimer = 0
+		return
+	}
+
+	for i, lv := range Units[g.unit].Levels {
+		if !levelCardRect(i).Contains(mx, my) {
 			continue
 		}
 		if !g.isLevelUnlocked(lv.Mode) {
@@ -432,6 +502,14 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Πάτησε πάνω σε κάθε αντικείμενο για να τα μετρήσεις ένα-ένα!", val)
 		case ModeCompare:
 			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Σύγκρινε προσεκτικά ποια ομάδα έχει τα περισσότερα!", val)
+		case ModeFamilies:
+			g.question.SubPrompt = fmt.Sprintf("Όχι %d! Κοίτα την πρόσθεση: ποιος αριθμός λείπει;", val)
+		case ModeAdd, ModeSub, ModeStory, ModeMixed:
+			if g.question.OpSymbol == "+" {
+				g.question.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε όλα τα %s και από τις δύο ομάδες!", val, g.theme.ItemNamePlural)
+			} else {
+				g.question.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε μόνο όσα δεν έχουν κόκκινο Χ!", val)
+			}
 		}
 	}
 }
@@ -687,12 +765,12 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 func (g *Game) drawLevelSelect(screen *ebiten.Image) {
 	g.drawTopBar(screen)
 
-	g.renderer.DrawText(screen, "Διάλεξε Επίπεδο Μαθηματικών:", ScreenWidth/2, 108, "large", g.theme.TextColor, text.AlignCenter)
+	g.drawUnitTabs(screen)
 
 	mx, my := ebiten.CursorPosition()
 	greyText := color.RGBA{150, 130, 140, 255}
 
-	for i, lv := range Levels {
+	for i, lv := range Units[g.unit].Levels {
 		card := levelCardRect(i)
 		x, by, cardW, cardH := card.X, card.Y, card.W, card.H
 		hover := card.Contains(float64(mx), float64(my))
@@ -810,6 +888,34 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 			iy := stageY - 15 + float64(k/5)*45
 			g.renderer.DrawItem(screen, ix, iy, 18, g.theme, 0, false)
 		}
+
+	case ModeFamilies:
+		boxX := (ScreenWidth - 560.0) / 2
+		vector.DrawFilledRect(screen, float32(boxX), 245, 560, 190, color.RGBA{255, 255, 255, 240}, true)
+		vector.StrokeRect(screen, float32(boxX), 245, 560, 190, 3, g.theme.PrimaryColor, true)
+		g.renderer.DrawText(screen, "Οικογένεια πράξεων:", ScreenWidth/2, 262, "large", g.theme.PrimaryColor, text.AlignCenter)
+		addEq := fmt.Sprintf("%d  +  %d  =  %d", g.question.PartA, g.question.PartB, g.question.TargetTotal)
+		g.renderer.DrawText(screen, addEq, ScreenWidth/2, 310, "title", g.theme.AccentColor, text.AlignCenter)
+		subEq := fmt.Sprintf("%d  -  %d  =  ?", g.question.TargetTotal, g.question.PartB)
+		g.renderer.DrawText(screen, subEq, ScreenWidth/2, 368, "title", g.theme.PrimaryColor, text.AlignCenter)
+
+	case ModeAdd, ModeSub, ModeStory, ModeMixed:
+		if g.question.OpSymbol == "+" {
+			g.drawItemGroup(screen, g.question.ItemsA, 290, 240, 300, 170, g.question.PartA)
+			g.renderer.DrawText(screen, "+", ScreenWidth/2, 300, "title", g.theme.AccentColor, text.AlignCenter)
+			g.drawItemGroup(screen, g.question.ItemsB, 690, 240, 300, 170, g.question.PartB)
+		} else {
+			vector.DrawFilledRect(screen, 380, 240, 520, 180, color.RGBA{255, 255, 255, 230}, true)
+			vector.StrokeRect(screen, 380, 240, 520, 180, 3, g.theme.PrimaryColor, true)
+			for _, it := range g.question.Items {
+				g.renderer.DrawItem(screen, it.X, it.Y, it.Radius, g.theme, 0, false)
+				if it.Removed {
+					g.renderer.DrawCrossOut(screen, it.X, it.Y, it.Radius)
+				}
+			}
+		}
+		eq := fmt.Sprintf("%d  %s  %d  =  ?", g.question.PartA, g.question.OpSymbol, g.question.PartB)
+		g.renderer.DrawText(screen, eq, ScreenWidth/2, 455, "title", g.theme.PrimaryColor, text.AlignCenter)
 	}
 
 	g.renderer.DrawText(screen, "Διάλεξε τον σωστό αριθμό:", ScreenWidth/2, 538, "medium", g.theme.TextColor, text.AlignCenter)
@@ -887,8 +993,13 @@ func (g *Game) drawRoundSuccess(screen *ebiten.Image) {
 		msg := fmt.Sprintf("«%s»: ο/η %s σε περιμένει!", th.Name, th.MascotName)
 		g.renderer.DrawText(screen, msg, px+popupW/2, py+192, "large", th.PrimaryColor, text.AlignCenter)
 	} else if g.justUnlockedLevel {
-		g.renderer.DrawText(screen, "ΝΕΟ ΕΠΙΠΕΔΟ ΞΕΚΛΕΙΔΩΘΗΚΕ!", px+popupW/2, py+138, "title", g.theme.AccentColor, text.AlignCenter)
-		g.renderer.DrawText(screen, "Σειρά έχει: "+Levels[nextMode].Title, px+popupW/2, py+192, "large", g.theme.PrimaryColor, text.AlignCenter)
+		if nextUnit := unitOf(nextMode); nextUnit != g.unit {
+			g.renderer.DrawText(screen, "ΝΕΑ ΕΝΟΤΗΤΑ ΞΕΚΛΕΙΔΩΘΗΚΕ!", px+popupW/2, py+138, "title", g.theme.AccentColor, text.AlignCenter)
+			g.renderer.DrawText(screen, fmt.Sprintf("Ενότητα %d: %s", int(nextUnit)+1, Units[nextUnit].Title), px+popupW/2, py+192, "large", g.theme.PrimaryColor, text.AlignCenter)
+		} else {
+			g.renderer.DrawText(screen, "ΝΕΟ ΕΠΙΠΕΔΟ ΞΕΚΛΕΙΔΩΘΗΚΕ!", px+popupW/2, py+138, "title", g.theme.AccentColor, text.AlignCenter)
+			g.renderer.DrawText(screen, "Σειρά έχει: "+levelInfo(nextMode).Title, px+popupW/2, py+192, "large", g.theme.PrimaryColor, text.AlignCenter)
+		}
 	} else if g.totalGoldStars == RoundsPerGame {
 		g.renderer.DrawText(screen, "ΑΡΙΣΤΑ! 5/5 ΧΡΥΣΑ ΑΣΤΕΡΙΑ!", px+popupW/2, py+138, "title", g.theme.PrimaryColor, text.AlignCenter)
 		g.renderer.DrawText(screen, "Σκέφτηκες εξαιρετικά με την 1η προσπάθεια σε όλα!", px+popupW/2, py+192, "large", g.theme.AccentColor, text.AlignCenter)
@@ -1033,7 +1144,7 @@ func (g *Game) drawHelp(screen *ebiten.Image) {
 	g.renderer.DrawText(screen, "Ασημένιο αστέρι: σωστή απάντηση με τη 2η προσπάθεια.", textX, row(1), "medium", ink, text.AlignStart)
 
 	g.renderer.DrawLockIcon(screen, iconX, row(2)+15, 13, color.RGBA{150, 110, 130, 255})
-	g.renderer.DrawText(screen, fmt.Sprintf("Μάζεψε %d από τα 5 αστέρια για να ανοίξει το επόμενο επίπεδο.", LevelPassStars), textX, row(2), "medium", ink, text.AlignStart)
+	g.renderer.DrawText(screen, fmt.Sprintf("Με %d από τα 5 αστέρια ανοίγει το επόμενο επίπεδο ή ενότητα.", LevelPassStars), textX, row(2), "medium", ink, text.AlignStart)
 
 	g.renderer.DrawGem(screen, iconX, row(3)+13, 17)
 	g.renderer.DrawText(screen, "Κάθε χρυσό αστέρι σου δίνει 1 διαμάντι. Τα διαμάντια", textX, row(3)-10, "medium", ink, text.AlignStart)
@@ -1053,4 +1164,75 @@ func (g *Game) drawHelp(screen *ebiten.Image) {
 	g.renderer.DrawText(screen, worlds, textX, row(4)+34, "small", blue, text.AlignStart)
 
 	g.renderer.DrawText(screen, "Πάτησε οπουδήποτε για να συνεχίσεις", x+w/2, y+h-40, "small", color.RGBA{120, 125, 140, 255}, text.AlignCenter)
+}
+
+// drawItemGroup draws one addition group in a white box with its count above.
+func (g *Game) drawItemGroup(screen *ebiten.Image, items []CountItem, x, y, w, h float64, count int) {
+	vector.DrawFilledRect(screen, float32(x), float32(y), float32(w), float32(h), color.RGBA{255, 255, 255, 230}, true)
+	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 3, g.theme.PrimaryColor, true)
+	g.renderer.DrawText(screen, fmt.Sprintf("%d", count), x+w/2, y-32, "large", g.theme.PrimaryColor, text.AlignCenter)
+	for _, it := range items {
+		g.renderer.DrawItem(screen, it.X, it.Y, it.Radius, g.theme, 0, false)
+	}
+}
+
+// drawUnitTabs draws the unit switcher on the level-select screen.
+func (g *Game) drawUnitTabs(screen *ebiten.Image) {
+	mx, my := ebiten.CursorPosition()
+	for i, u := range Units {
+		btn := unitTabRect(i)
+		hover := btn.Contains(float64(mx), float64(my))
+		unlocked := g.isUnitUnlocked(u)
+
+		bg := color.RGBA{240, 245, 250, 255}
+		border := color.RGBA{180, 195, 210, 255}
+		txt := color.RGBA{90, 100, 115, 255}
+		switch {
+		case u.ID == g.unit:
+			bg, border, txt = g.theme.PrimaryColor, g.theme.PrimaryColor, readableOn(g.theme.PrimaryColor)
+		case !unlocked:
+			bg, border, txt = color.RGBA{238, 234, 238, 255}, color.RGBA{200, 190, 200, 255}, color.RGBA{160, 150, 160, 255}
+		case hover:
+			border, txt = g.theme.AccentColor, g.theme.AccentColor
+		}
+		vector.DrawFilledRect(screen, float32(btn.X), float32(btn.Y), float32(btn.W), float32(btn.H), bg, true)
+		vector.StrokeRect(screen, float32(btn.X), float32(btn.Y), float32(btn.W), float32(btn.H), 3, border, true)
+		label := fmt.Sprintf("Ενότητα %d: %s", i+1, u.Title)
+		textX := btn.X + btn.W/2
+		if !unlocked {
+			g.renderer.DrawLockIcon(screen, btn.X+22, btn.Y+btn.H/2, 9, txt)
+			textX += 12
+		}
+		g.renderer.DrawText(screen, label, textX, btn.Y+12, "medium", txt, text.AlignCenter)
+	}
+}
+
+// relLuminance is the WCAG 2 relative luminance of c.
+func relLuminance(c color.RGBA) float64 {
+	ch := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.03928 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*ch(c.R) + 0.7152*ch(c.G) + 0.0722*ch(c.B)
+}
+
+// contrastRatio is the WCAG 2 contrast ratio between two colours (1 to 21).
+func contrastRatio(a, b color.RGBA) float64 {
+	la, lb := relLuminance(a), relLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// readableOn picks white or black text, whichever contrasts more with bg.
+func readableOn(bg color.RGBA) color.RGBA {
+	white, black := color.RGBA{255, 255, 255, 255}, color.RGBA{0, 0, 0, 255}
+	if contrastRatio(white, bg) >= contrastRatio(black, bg) {
+		return white
+	}
+	return black
 }

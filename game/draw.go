@@ -95,6 +95,15 @@ func fillPoly(screen *ebiten.Image, clr color.RGBA, pts ...float64) {
 	screen.DrawTriangles(vs, is, emptySubImage, nil)
 }
 
+// DrawCrossOut marks an item as taken away (subtraction).
+func (r *Renderer) DrawCrossOut(screen *ebiten.Image, cx, cy, radius float64) {
+	p := float32(radius * 0.85)
+	x, y := float32(cx), float32(cy)
+	red := color.RGBA{220, 50, 50, 230}
+	vector.StrokeLine(screen, x-p, y-p, x+p, y+p, 5, red, true)
+	vector.StrokeLine(screen, x-p, y+p, x+p, y-p, 5, red, true)
+}
+
 // DrawGem draws the blue diamond used as the world-unlock currency.
 func (r *Renderer) DrawGem(screen *ebiten.Image, cx, cy, radius float64) {
 	edge := color.RGBA{40, 100, 180, 255}

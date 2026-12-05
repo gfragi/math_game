@@ -13,14 +13,33 @@ const (
 	ThemeUnicorn
 )
 
+// UnitID is a teaching unit (Ενότητα). Every unit is playable in every world.
+type UnitID int
+
+const (
+	UnitNumbers10    UnitID = iota // Ενότητα 1: Οι Αριθμοί ως το 10
+	UnitOperations10               // Ενότητα 2: Πράξεις (+ και -) ως το 10
+)
+
+// GameMode is one level. Modes are numbered across units in teaching order,
+// so the first level of a unit opens after the last level of the previous one.
 type GameMode int
 
 const (
+	// Unit 1: Numbers up to 10
 	ModeCount GameMode = iota
 	ModeBondsSmall
 	ModeBondsAll
 	ModeFillTen
 	ModeCompare
+
+	// Unit 2: Operations up to 10 (+ and -)
+	ModeAdd
+	ModeSub
+	ModeFamilies
+	ModeStory
+	ModeMixed
+
 	NumModes // number of levels; keep last
 )
 
@@ -41,6 +60,7 @@ type CountItem struct {
 	Tapped   bool
 	TapOrder int
 	Scale    float64
+	Removed  bool // crossed out in subtraction
 }
 
 type Question struct {
@@ -53,6 +73,9 @@ type Question struct {
 	CompareA        int
 	CompareB        int
 	CompareIsMore   bool
+	OpSymbol        string      // "+" or "-" (unit 2)
+	ItemsA          []CountItem // left group for addition
+	ItemsB          []CountItem // right group for addition
 	Mode            GameMode
 	Items           []CountItem
 	Attempts        int
