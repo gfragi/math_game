@@ -12,7 +12,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-//go:embed assets/font.ttf
+//go:embed assets/NotoSans-Regular.ttf
 var fontBytes []byte
 
 type Renderer struct {
