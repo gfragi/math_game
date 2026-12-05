@@ -901,9 +901,9 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 
 	case ModeAdd, ModeSub, ModeStory, ModeMixed:
 		if g.question.OpSymbol == "+" {
-			g.drawItemGroup(screen, g.question.ItemsA, 340, 240, 200, 170, g.question.PartA)
+			g.drawItemGroup(screen, g.question.ItemsA, 290, 240, 300, 170, g.question.PartA)
 			g.renderer.DrawText(screen, "+", ScreenWidth/2, 300, "title", g.theme.AccentColor, text.AlignCenter)
-			g.drawItemGroup(screen, g.question.ItemsB, 740, 240, 200, 170, g.question.PartB)
+			g.drawItemGroup(screen, g.question.ItemsB, 690, 240, 300, 170, g.question.PartB)
 		} else {
 			vector.DrawFilledRect(screen, 380, 240, 520, 180, color.RGBA{255, 255, 255, 230}, true)
 			vector.StrokeRect(screen, 380, 240, 520, 180, 3, g.theme.PrimaryColor, true)
@@ -1189,7 +1189,7 @@ func (g *Game) drawUnitTabs(screen *ebiten.Image) {
 		txt := color.RGBA{90, 100, 115, 255}
 		switch {
 		case u.ID == g.unit:
-			bg, border, txt = g.theme.PrimaryColor, g.theme.PrimaryColor, color.RGBA{255, 255, 255, 255}
+			bg, border, txt = g.theme.PrimaryColor, g.theme.PrimaryColor, readableOn(g.theme.PrimaryColor)
 		case !unlocked:
 			bg, border, txt = color.RGBA{238, 234, 238, 255}, color.RGBA{200, 190, 200, 255}, color.RGBA{160, 150, 160, 255}
 		case hover:
@@ -1205,4 +1205,34 @@ func (g *Game) drawUnitTabs(screen *ebiten.Image) {
 		}
 		g.renderer.DrawText(screen, label, textX, btn.Y+12, "medium", txt, text.AlignCenter)
 	}
+}
+
+// relLuminance is the WCAG 2 relative luminance of c.
+func relLuminance(c color.RGBA) float64 {
+	ch := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.03928 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*ch(c.R) + 0.7152*ch(c.G) + 0.0722*ch(c.B)
+}
+
+// contrastRatio is the WCAG 2 contrast ratio between two colours (1 to 21).
+func contrastRatio(a, b color.RGBA) float64 {
+	la, lb := relLuminance(a), relLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// readableOn picks white or black text, whichever contrasts more with bg.
+func readableOn(bg color.RGBA) color.RGBA {
+	white, black := color.RGBA{255, 255, 255, 255}, color.RGBA{0, 0, 0, 255}
+	if contrastRatio(white, bg) >= contrastRatio(black, bg) {
+		return white
+	}
+	return black
 }

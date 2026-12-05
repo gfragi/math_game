@@ -221,3 +221,33 @@ func TestTotalStarsMaxCoversAllUnits(t *testing.T) {
 		t.Fatalf("full marks everywhere should give %d stars, got %d", MaxTotalStars, g.saveData.TotalStars)
 	}
 }
+
+// Items in an operation group must not overlap, so a child can count them.
+func TestGroupItemsDoNotOverlap(t *testing.T) {
+	for n := 1; n <= 10; n++ {
+		for _, items := range [][]CountItem{
+			generateGroupItems(n, 310, 260, 260, 140), // addition group
+			generateGroupItems(n, 430, 260, 420, 150), // subtraction row
+		} {
+			for i := range items {
+				for j := i + 1; j < len(items); j++ {
+					dx, dy := items[i].X-items[j].X, items[i].Y-items[j].Y
+					minGap := items[i].Radius + items[j].Radius
+					if dx*dx+dy*dy < minGap*minGap {
+						t.Fatalf("%d items: items %d and %d overlap", n, i, j)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The selected unit tab's label must be readable on every world's colour (WCAG AA 4.5:1).
+func TestSelectedTabTextContrast(t *testing.T) {
+	for _, id := range ThemeOrder {
+		bg := Themes[id].PrimaryColor
+		if r := contrastRatio(readableOn(bg), bg); r < 4.5 {
+			t.Fatalf("%s: tab text contrast %.2f:1 is below 4.5:1", Themes[id].Name, r)
+		}
+	}
+}

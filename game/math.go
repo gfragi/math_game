@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"time"
 )
@@ -258,8 +259,8 @@ func setAddition(q *Question, total int, allowZero bool) {
 	q.TargetTotal = total
 	q.CorrectAnswer = total
 	q.OpSymbol = "+"
-	q.ItemsA = generateGroupItems(q.PartA, 360, 260, 160, 140)
-	q.ItemsB = generateGroupItems(q.PartB, 760, 260, 160, 140)
+	q.ItemsA = generateGroupItems(q.PartA, 310, 260, 260, 140)
+	q.ItemsB = generateGroupItems(q.PartB, 710, 260, 260, 140)
 }
 
 // setSubtraction fills total - sub = ?, crossing out the last sub items.
@@ -287,13 +288,15 @@ func generateGroupItems(count int, startX, startY, width, height float64) []Coun
 	rows := (count + cols - 1) / cols
 	cellW := width / float64(cols)
 	cellH := height / float64(rows)
+	// Shrink items to fit their cell so they never overlap (star tips reach the full radius)
+	radius := math.Min(24, 0.45*math.Min(cellW, cellH))
 
 	items := make([]CountItem, count)
 	for i := range items {
 		items[i] = CountItem{
 			X:      startX + float64(i%cols)*cellW + cellW*0.5,
 			Y:      startY + float64(i/cols)*cellH + cellH*0.5,
-			Radius: 24,
+			Radius: radius,
 			Scale:  1,
 		}
 	}
