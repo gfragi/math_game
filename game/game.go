@@ -743,7 +743,7 @@ func (g *Game) drawNavButton(screen *ebiten.Image, btn Button, iconType string, 
 }
 
 func (g *Game) drawThemeSelect(screen *ebiten.Image) {
-	g.renderer.DrawText(screen, "Μικροί Μαθηματικοί", ScreenWidth/2, 45, "title", color.RGBA{30, 70, 150, 255}, text.AlignCenter)
+	g.renderer.DrawText(screen, "Μαθηματικά", ScreenWidth/2, 45, "title", color.RGBA{30, 70, 150, 255}, text.AlignCenter)
 	g.renderer.DrawText(screen, "Διάλεξε τον κόσμο που θέλεις να παίξεις:", ScreenWidth/2, 100, "large", color.RGBA{70, 70, 90, 255}, text.AlignCenter)
 
 	// Diamond badge: the currency that opens worlds
