@@ -9,3 +9,7 @@ web/game.wasm
 
 # OS
 .DS_Store
+
+# Voice generation (holds the Azure key)
+azure.env
+voice_work/
