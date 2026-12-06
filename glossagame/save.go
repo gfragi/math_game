@@ -169,7 +169,7 @@ func (s SaveData) levelUnlocked(station int, l glossa.Level) bool {
 
 // Texts for the reset dialog in the parent view.
 const (
-	ResetWipes = "Αστέρια, ανοιχτά επίπεδα και στατιστικά γραμμάτων."
+	ResetWipes = "Αστέρια, εισιτήρια, βαγόνια, επίπεδα, στατιστικά."
 	ResetKeeps = "Το «Φτάσαμε στο…» (πρόοδος της τάξης) και η φωνή."
 )
 
