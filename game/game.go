@@ -104,6 +104,9 @@ type Game struct {
 	// OnExit, when set, adds an «Αρχή» button on the world screen that
 	// returns to the app's subject picker.
 	OnExit func()
+	// OtherResets lists other subjects the parent view can reset, set by
+	// the app so this package never touches another game's save.
+	OtherResets []ProgressReset
 
 	state            GameState
 	theme            *Theme
@@ -131,6 +134,11 @@ type Game struct {
 	lockHintMsg       string
 	parentHold        int    // frames the grown-ups button has been held
 	parentUnit        UnitID // unit shown in the parent view
+	resetStep         int    // reset dialog step in the parent view (reset.go)
+	resetIdx          int    // subject picked in the reset dialog
+	resetHold         int    // frames the reset confirm button has been held
+	resetMsg          string // "reset done" note, shown for resetMsgTimer frames
+	resetMsgTimer     int
 
 	// Timers
 	wobbleTimer  int

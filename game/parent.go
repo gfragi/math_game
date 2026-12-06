@@ -77,6 +77,7 @@ func (g *Game) updateParentGate(mx, my float64, clicked bool) bool {
 			g.lockHintTimer = 0
 			g.audio.PlayClick()
 			g.parentUnit = g.unit
+			g.resetStep, g.resetMsgTimer = resetClosed, 0
 			g.state = StateParent
 			return true
 		}
@@ -91,6 +92,9 @@ func (g *Game) updateParentGate(mx, my float64, clicked bool) bool {
 }
 
 func (g *Game) updateParent(mx, my float64, clicked bool) {
+	if g.updateReset(mx, my, clicked) {
+		return
+	}
 	if (clicked && parentBackBtn.Contains(mx, my)) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		g.audio.PlayClick()
 		g.state = StateThemeSelect
@@ -166,6 +170,8 @@ func (g *Game) drawParent(screen *ebiten.Image) {
 
 	g.drawLegend(screen, 40, 650)
 	g.renderer.DrawText(screen, "Τα στοιχεία μένουν μόνο σε αυτή τη συσκευή. Δεν στέλνονται πουθενά.", ScreenWidth/2, 690, "small", mutedColor, text.AlignCenter)
+	g.drawResetButton(screen)
+	g.drawResetDialog(screen)
 }
 
 func (g *Game) drawParentEmpty(screen *ebiten.Image) {

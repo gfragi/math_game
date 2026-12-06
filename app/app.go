@@ -54,6 +54,9 @@ func New() (*App, error) {
 	}
 	back := func() { a.current = nil }
 	m.OnExit, gl.OnExit = back, back
+	m.OtherResets = []game.ProgressReset{
+		{Subject: "Γλώσσα", Wipes: glossagame.ResetWipes, Keeps: glossagame.ResetKeeps, Reset: gl.ResetProgress},
+	}
 	a.subjects = []subject{
 		{"Μαθηματικά", "1 2 3", engine.ThemeForest, m, m.Show},
 		{"Γλώσσα", "α β γ", engine.ThemeUnicorn, gl, gl.Show},
