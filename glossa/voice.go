@@ -1,6 +1,7 @@
 package glossa
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 )
@@ -32,7 +33,29 @@ const (
 	VDoneTry   = "done_try"
 	VDoneOpen  = "done_open"
 	VDoneRetry = "done_retry"
+
+	// The train (glossagame/worlds.go)
+	VHelp          = "help"
+	VStations      = "menu_station"
+	VLocked        = "locked_station"
+	VLockedTickets = "locked_review"
+	VNewWagon      = "new_wagon"
+	VReviewOpen    = "review_open"
 )
+
+// VoiceReviewTickets is the ticket count the help and locked_review clips
+// say; a test keeps it equal to glossagame.ReviewTickets.
+const VoiceReviewTickets = 60
+
+// StationVoice is the clip key of station i's name.
+func StationVoice(i int) string { return fmt.Sprintf("station_%d", i) }
+
+// StationNames are spoken on entering a station; a test keeps them equal
+// to glossagame.Stations.
+var StationNames = []string{
+	"Το Λιβάδι", "Ο Κήπος με τα Λουλούδια", "Η Ακροθαλασσιά",
+	"Η Ζούγκλα", "Οι Πάγοι", "Το Τέρμα: Η Γιορτή",
+}
 
 // VoicePassStars is the star count the VDoneRetry clip says; a test keeps it
 // equal to glossagame.LevelPassStars.
@@ -57,6 +80,15 @@ var voiceFixed = []VoiceLine{
 	{VDoneTry, "Καλή προσπάθεια!", ""},
 	{VDoneOpen, "Άνοιξε το επόμενο επίπεδο!", ""},
 	{VDoneRetry, "Μάζεψε τέσσερα αστέρια για το επόμενο επίπεδο.", ""},
+	{VHelp, "Πώς παίζουμε; Κάθε σωστή λέξη σου δίνει ένα αστέρι. Με τέσσερα αστέρια ανοίγει το επόμενο επίπεδο. " +
+		"Κάθε αστέρι είναι κι ένα εισιτήριο. Με εξήντα εισιτήρια ανοίγει ο σταθμός, η Γιορτή. " +
+		"Κάθε γράμμα είναι ένα βαγόνι. Όταν το βρίσκεις σωστά, το βαγόνι παίρνει χρώμα! " +
+		"Πάτα το ηχείο για να ξανακούσεις τι ζητάμε.", "Ήρεμα, σαν να εξηγείς σε παιδί."},
+	{VStations, "Διάλεξε σταθμό!", ""},
+	{VLocked, "Αυτός ο σταθμός θα ανοίξει όταν φτάσει εκεί η τάξη σου.", ""},
+	{VLockedTickets, "Μάζεψε εξήντα εισιτήρια για να ανοίξει η Γιορτή.", ""},
+	{VNewWagon, "Κέρδισες νέο βαγόνι!", "Χαρούμενα."},
+	{VReviewOpen, "Άνοιξε ο σταθμός, η Γιορτή!", "Χαρούμενα."},
 }
 
 // letterNames are the Greek names of the letters, spoken in «Βρες το γράμμα».
@@ -135,6 +167,9 @@ func (q Question) HintVoice() []string {
 // VoiceLines lists every Γλώσσα clip, sorted by key.
 func VoiceLines() []VoiceLine {
 	out := append([]VoiceLine(nil), voiceFixed...)
+	for i, name := range StationNames {
+		out = append(out, VoiceLine{StationVoice(i), name, "Όνομα σταθμού."})
+	}
 	for l, name := range letterNames {
 		out = append(out, VoiceLine{LetterVoice(l), name, "Όνομα γράμματος."})
 	}

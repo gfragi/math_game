@@ -29,6 +29,7 @@ const (
 	statePlaying
 	stateDone
 	stateSteps // grown-ups: where the class has reached
+	stateHelp  // «Πώς παίζουμε;» card over the screen in prevState
 )
 
 // HoldFrames is how long a grown-up holds the «Φτάσαμε στο» button (2 s).
@@ -63,6 +64,7 @@ type Game struct {
 	save  SaveData
 	gen   glossa.Generator
 	st    state
+	prev  state // screen under the help card
 
 	station  int
 	level    glossa.Level
@@ -115,7 +117,7 @@ func New() (*Game, error) {
 // Show returns to the train; the app calls it when the child picks Γλώσσα.
 func (g *Game) Show() {
 	g.st = stateStations
-	g.voice.Stop()
+	g.voice.Say(glossa.VStations)
 }
 
 // theme is the colours of the station the child is in.
@@ -129,7 +131,7 @@ func (g *Game) enterStation(i int) {
 	g.save.Station = i
 	g.save.store()
 	g.st = stateLevels
-	g.voice.Say(glossa.VMenu)
+	g.voice.Say(glossa.StationVoice(i), glossa.VMenu)
 }
 
 func (g *Game) startRound(l glossa.Level) {
@@ -271,6 +273,21 @@ func held(b engine.Button) bool {
 func (g *Game) Update() error {
 	g.voice.Update()
 	x, y, clicked := pointer()
+	if g.st == stateHelp {
+		if clicked {
+			g.audio.PlayClick()
+			g.voice.Stop()
+			g.st = g.prev
+		}
+		return nil
+	}
+	if clicked && helpButton(g.st).Contains(x, y) && g.successTimer == 0 {
+		g.audio.PlayClick()
+		g.prev = g.st
+		g.st = stateHelp
+		g.voice.Say(glossa.VHelp)
+		return nil
+	}
 	if clicked && g.st != stateSteps && voiceButton(g.st).Contains(x, y) {
 		g.toggleVoice()
 		return nil
@@ -356,8 +373,8 @@ func (g *Game) updateLevels(x, y float64, clicked bool) {
 	}
 	if trainButton().Contains(x, y) {
 		g.audio.PlayClick()
-		g.voice.Stop()
 		g.st = stateStations
+		g.voice.Say(glossa.VStations)
 		return
 	}
 	if w, ok := mascotWord(Stations[g.station]); ok && mascotSpot().Contains(x, y) {
@@ -592,24 +609,21 @@ func (g *Game) doneVoice(stars int) []string {
 	case stars < LevelPassStars && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.station, g.level+1):
 		keys = append(keys, glossa.VDoneRetry)
 	}
+	if len(g.newWagons) > 0 {
+		keys = append(keys, glossa.VNewWagon)
+	}
+	if g.reviewOpened {
+		keys = append(keys, glossa.VReviewOpen)
+	}
 	return keys
 }
 
-// lockedVoice is said when the child taps a closed station: the name of
-// the first letter of its unit (the station opens when the class gets
-// there). The review station has no clip for now.
-// TODO(voice): add «Θα ανοίξει όταν μάθουμε το…» and station names.
+// lockedVoice is said when the child taps a closed station.
 func (g *Game) lockedVoice(i int) []string {
-	u := Stations[i].Unit
-	if u < 0 {
-		return nil
+	if Stations[i].Unit < 0 {
+		return []string{glossa.VLockedTickets}
 	}
-	first, _ := glossa.UnitRange(u)
-	step := glossa.Steps[first]
-	if glossa.IsDigraph(step) {
-		return nil
-	}
-	return []string{glossa.LetterVoice(step)}
+	return []string{glossa.VLocked}
 }
 
 // toggleVoice mutes or unmutes the narration and remembers the choice.

@@ -48,7 +48,19 @@ func trainButton() engine.Button {
 }
 
 // mascotSpot is the station's mascot, top right; tapping it says its name.
-func mascotSpot() engine.Button { return engine.Button{X: sw - 196, Y: 12, W: 80, H: 80} }
+func mascotSpot() engine.Button { return engine.Button{X: sw - 272, Y: 12, W: 80, H: 80} }
+
+// helpButton is the «?» button: next to the speaker on the train and
+// station screens, in the top bar while playing. Other screens have none.
+func helpButton(st state) engine.Button {
+	switch st {
+	case stateStations, stateLevels:
+		return engine.Button{X: sw - 178, Y: 22, W: 64, H: 52}
+	case statePlaying:
+		return engine.Button{X: 265, Y: 18, W: 60, H: 48}
+	}
+	return engine.Button{}
+}
 
 // stationCard is station i's card in a 3x2 grid.
 func stationCard(i int) engine.Button {
@@ -152,7 +164,18 @@ func (g *Game) navButton(dst *ebiten.Image, b engine.Button, icon string, clr co
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	switch g.st {
+	g.drawScreen(screen, g.st)
+	for _, p := range g.particles {
+		c := color.RGBA{p.clr[0], p.clr[1], p.clr[2], uint8(255 * math.Max(0, p.life))}
+		vector.DrawFilledRect(screen, float32(p.x), float32(p.y), 8, 8, c, true)
+	}
+}
+
+func (g *Game) drawScreen(screen *ebiten.Image, st state) {
+	if st != stateHelp && st != stateSteps && st != stateDone {
+		defer g.drawHelpButton(screen, st)
+	}
+	switch st {
 	case stateStations:
 		g.drawStations(screen)
 	case stateLevels:
@@ -164,11 +187,58 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	case stateDone:
 		g.drawPlaying(screen)
 		g.drawDone(screen)
+	case stateHelp:
+		g.drawScreen(screen, g.prev)
+		g.drawHelp(screen)
 	}
-	for _, p := range g.particles {
-		c := color.RGBA{p.clr[0], p.clr[1], p.clr[2], uint8(255 * math.Max(0, p.life))}
-		vector.DrawFilledRect(screen, float32(p.x), float32(p.y), 8, 8, c, true)
+}
+
+func (g *Game) drawHelpButton(screen *ebiten.Image, st state) {
+	b := helpButton(st)
+	clr := g.theme().PrimaryColor
+	if st == stateStations {
+		clr = navy
 	}
+	border, thick := clr, float32(3)
+	if hover(b) {
+		border, thick = g.theme().AccentColor, 5
+	}
+	rect(screen, b, white, border, thick)
+	g.textMid(screen, "?", b, "title", border)
+}
+
+// drawHelp is the «Πώς παίζουμε;» card. Its words follow the VHelp clip.
+func (g *Game) drawHelp(screen *ebiten.Image) {
+	vector.DrawFilledRect(screen, 0, 0, float32(sw), float32(sh), color.RGBA{0, 0, 0, 140}, true)
+	const w, h = 1000.0, 560.0
+	x, y := (sw-w)/2, (sh-h)/2
+	th := g.theme()
+	rect(screen, engine.Button{X: x, Y: y, W: w, H: h}, white, navy, 6)
+	g.r.DrawText(screen, "Πώς παίζουμε;", x+w/2, y+22, "title", navy, text.AlignCenter)
+	iconX, textX := x+60, x+105
+	row := func(i int) float64 { return y + 100 + float64(i)*72 }
+
+	g.r.DrawStar(screen, iconX, row(0)+13, 15, color.RGBA{255, 200, 0, 255})
+	g.r.DrawText(screen, "Κάθε σωστή λέξη σου δίνει ένα αστέρι. Χρυσό με την 1η προσπάθεια,", textX, row(0)-10, "medium", ink, text.AlignStart)
+	g.r.DrawText(screen, fmt.Sprintf("ασημένιο με τη 2η. Με %d από τα 5 ανοίγει το επόμενο επίπεδο.", LevelPassStars), textX, row(0)+18, "medium", ink, text.AlignStart)
+
+	drawTicket(screen, iconX, row(1)+13, 1)
+	g.r.DrawText(screen, "Κάθε αστέρι είναι κι ένα εισιτήριο. Μαζεύονται πάντα, και όταν", textX, row(1)-10, "medium", ink, text.AlignStart)
+	g.r.DrawText(screen, fmt.Sprintf("ξαναπαίζεις. Με %d εισιτήρια ανοίγει ο σταθμός «Η Γιορτή».", ReviewTickets), textX, row(1)+18, "medium", ink, text.AlignStart)
+
+	g.drawWagon(screen, engine.Button{X: iconX - 20, Y: row(2) - 6, W: 40, H: 30}, "Α", true, th)
+	g.r.DrawText(screen, fmt.Sprintf("Κάθε γράμμα είναι ένα βαγόνι. Όταν το βρίσκεις σωστά %d φορές", WagonRight), textX, row(2)-10, "medium", ink, text.AlignStart)
+	g.r.DrawText(screen, fmt.Sprintf("στις %d, το βαγόνι παίρνει χρώμα!", RecentAnswers), textX, row(2)+18, "medium", ink, text.AlignStart)
+
+	g.r.DrawLockIcon(screen, iconX, row(3)+15, 13, greyInk)
+	g.r.DrawText(screen, "Κάθε σταθμός έχει τα γράμματα μιας ενότητας του βιβλίου.", textX, row(3)-10, "medium", ink, text.AlignStart)
+	g.r.DrawText(screen, "Ανοίγει όταν η τάξη μάθει το πρώτο του γράμμα.", textX, row(3)+18, "medium", ink, text.AlignStart)
+
+	engine.DrawSpeakerIcon(screen, iconX-6, row(4)+13, 13, navy, true)
+	g.r.DrawText(screen, "Πάτα το ηχείο ή την εικόνα για να ξανακούσεις τι ζητάμε.", textX, row(4)+2, "medium", ink, text.AlignStart)
+
+	g.r.DrawText(screen, "Για γονείς: στην αρχική οθόνη κρατήστε πατημένο το «Φτάσαμε στο…» για να", x+w/2, y+h-72, "small", soft, text.AlignCenter)
+	g.r.DrawText(screen, "δηλώσετε ως πού έχει φτάσει η τάξη. Πάτησε οπουδήποτε για να συνεχίσεις.", x+w/2, y+h-44, "small", soft, text.AlignCenter)
 }
 
 func (g *Game) drawStations(screen *ebiten.Image) {

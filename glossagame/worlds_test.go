@@ -158,3 +158,18 @@ func TestDigraphWagonsComeFromWords(t *testing.T) {
 		t.Error("words with μπ right at first try should earn the μπ wagon")
 	}
 }
+
+// The spoken station names and ticket count match what the screen shows.
+func TestStationVoiceMatches(t *testing.T) {
+	if len(glossa.StationNames) != len(Stations) {
+		t.Fatalf("%d spoken names for %d stations", len(glossa.StationNames), len(Stations))
+	}
+	for i, st := range Stations {
+		if glossa.StationNames[i] != st.Name {
+			t.Errorf("station %d: says %q, shows %q", i, glossa.StationNames[i], st.Name)
+		}
+	}
+	if glossa.VoiceReviewTickets != ReviewTickets {
+		t.Errorf("clips say %d tickets, ReviewTickets is %d", glossa.VoiceReviewTickets, ReviewTickets)
+	}
+}
