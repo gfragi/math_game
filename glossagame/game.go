@@ -638,3 +638,12 @@ func (g *Game) toggleVoice() {
 		g.voice.Say(g.q.PromptVoice()...)
 	}
 }
+
+// ResetProgress wipes the Γλώσσα progress on this device (see resetSave).
+// The parent view in the math game calls it through the app.
+func (g *Game) ResetProgress() {
+	g.save = resetSave(g.save)
+	g.level = 0
+	g.justUnlocked = false
+	g.save.store()
+}

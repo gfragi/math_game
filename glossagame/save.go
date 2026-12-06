@@ -166,3 +166,18 @@ func (s SaveData) levelUnlocked(station int, l glossa.Level) bool {
 	}
 	return s.best(station, l-1) >= LevelPassStars || s.best(station, l) > 0
 }
+
+// Texts for the reset dialog in the parent view.
+const (
+	ResetWipes = "Αστέρια, ανοιχτά επίπεδα και στατιστικά γραμμάτων."
+	ResetKeeps = "Το «Φτάσαμε στο…» (πρόοδος της τάξης) και η φωνή."
+)
+
+// resetSave returns a fresh save that keeps only the grown-up settings:
+// where the class has reached, and the voice switch. Anything else the child
+// earned goes, including fields added later.
+func resetSave(old SaveData) SaveData {
+	s := defaultSave()
+	s.Reached, s.VoiceOff = old.Reached, old.VoiceOff
+	return s
+}
