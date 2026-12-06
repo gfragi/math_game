@@ -24,7 +24,8 @@ import (
 type state int
 
 const (
-	stateLevels state = iota
+	stateStations state = iota // the train: pick a station
+	stateLevels                // a station's levels
 	statePlaying
 	stateDone
 	stateSteps // grown-ups: where the class has reached
@@ -63,6 +64,7 @@ type Game struct {
 	gen   glossa.Generator
 	st    state
 
+	station  int
 	level    glossa.Level
 	qs       []glossa.Question
 	qi       int
@@ -77,13 +79,17 @@ type Game struct {
 	grades   []int
 	hint     bool
 
-	wobble       int
-	wobbleKey    string
-	successTimer int
-	holdFrames   int
-	justUnlocked bool
-	particles    []particle
-	pictures     map[string]*ebiten.Image
+	wobble           int
+	wobbleKey        string
+	successTimer     int
+	holdFrames       int
+	justUnlocked     bool
+	lastTickets      int      // tickets earned by the round that just finished
+	newWagons        []string // steps whose wagon the round just earned
+	reviewOpened     bool     // the round just opened the review station
+	roundStartWagons map[int]bool
+	particles        []particle
+	pictures         map[string]*ebiten.Image
 }
 
 // New creates the Γλώσσα game with its saved progress.
@@ -102,26 +108,38 @@ func New() (*Game, error) {
 	}
 	g.voice.Enabled = !g.save.VoiceOff
 	g.gen = glossa.Generator{Rand: rand.New(rand.NewSource(time.Now().UnixNano())), Reached: g.save.Reached}
+	g.station = g.save.Station
 	return g, nil
 }
 
-// Show returns to the level list; the app calls it when the child picks Γλώσσα.
+// Show returns to the train; the app calls it when the child picks Γλώσσα.
 func (g *Game) Show() {
+	g.st = stateStations
+	g.voice.Stop()
+}
+
+// theme is the colours of the station the child is in.
+func (g *Game) theme() *engine.Theme {
+	return &Stations[g.station].Theme
+}
+
+// enterStation opens station i's levels.
+func (g *Game) enterStation(i int) {
+	g.station = i
+	g.save.Station = i
+	g.save.store()
 	g.st = stateLevels
 	g.voice.Say(glossa.VMenu)
 }
 
-func (g *Game) theme() *engine.Theme {
-	return engine.Themes[engine.ThemeOrder[int(g.level)%len(engine.ThemeOrder)]]
-}
-
 func (g *Game) startRound(l glossa.Level) {
 	g.level = l
-	g.gen.Reached = g.save.Reached
+	g.save.focusFor(&g.gen, g.station)
 	g.qs = g.gen.Round(l)
 	g.qi = 0
 	g.grades = make([]int, len(g.qs))
 	g.justUnlocked = false
+	g.roundStartWagons = g.wagonSnapshot()
 	g.loadQuestion()
 	g.st = statePlaying
 }
@@ -155,11 +173,56 @@ func (g *Game) grade() {
 	default:
 		g.grades[g.qi] = 0
 	}
+	g.recordDigraphs()
 	g.audio.PlayCorrect()
 	g.voice.Say([]string{glossa.VPraise1, glossa.VPraise2, glossa.VPraise3}[rand.Intn(3)])
 	g.confetti(engine.ScreenWidth/2, 300, 40)
 	g.successTimer = 50
 	g.save.store()
+}
+
+// recordDigraphs counts a finished word for each digraph in it (right
+// only at the first try): digraph keys are never pressed alone, so this
+// is how μπ or ου earn their wagons.
+func (g *Game) recordDigraphs() {
+	if g.q.Level == glossa.LevelFindLetter {
+		return
+	}
+	for _, gr := range glossa.Graphemes(g.q.Word.Text) {
+		if glossa.IsDigraph(gr) {
+			g.save.record(gr, g.attempts == 0)
+		}
+	}
+}
+
+// settleRound updates the save for a finished round: best stars, tickets,
+// and which wagons and stations it opened. It has no sound or drawing, so
+// tests can drive it.
+func (g *Game) settleRound(stars int, hadWagon map[int]bool) {
+	next := g.level + 1
+	wasLocked := next < glossa.NumLevels && !g.save.levelUnlocked(g.station, next)
+	reviewWasOpen := g.save.stationOpen(len(Stations) - 1)
+	g.save.setBest(g.station, g.level, stars)
+	g.lastTickets = stars
+	g.save.Tickets += stars
+	g.justUnlocked = wasLocked && g.save.levelUnlocked(g.station, next)
+	g.reviewOpened = !reviewWasOpen && g.save.stationOpen(len(Stations)-1)
+	g.newWagons = nil
+	for _, i := range g.save.stationSteps(g.station) {
+		if !hadWagon[i] && g.save.hasWagon(i) {
+			g.newWagons = append(g.newWagons, glossa.Steps[i])
+		}
+	}
+	g.save.store()
+}
+
+// wagonSnapshot remembers which wagons a station had when a round began.
+func (g *Game) wagonSnapshot() map[int]bool {
+	m := map[int]bool{}
+	for _, i := range g.save.stationSteps(g.station) {
+		m[i] = g.save.hasWagon(i)
+	}
+	return m
 }
 
 func (g *Game) finishRound() {
@@ -169,13 +232,7 @@ func (g *Game) finishRound() {
 			stars++
 		}
 	}
-	next := g.level + 1
-	wasLocked := next < glossa.NumLevels && !g.save.levelUnlocked(next)
-	if stars > g.save.Best[int(g.level)] {
-		g.save.Best[int(g.level)] = stars
-	}
-	g.justUnlocked = wasLocked && g.save.levelUnlocked(next)
-	g.save.store()
+	g.settleRound(stars, g.roundStartWagons)
 	g.st = stateDone
 	g.audio.PlayFanfare()
 	g.voice.Say(g.doneVoice(stars)...)
@@ -245,6 +302,8 @@ func (g *Game) Update() error {
 	}
 
 	switch g.st {
+	case stateStations:
+		g.updateStations(x, y, clicked)
 	case stateLevels:
 		g.updateLevels(x, y, clicked)
 	case statePlaying:
@@ -257,7 +316,7 @@ func (g *Game) Update() error {
 	return nil
 }
 
-func (g *Game) updateLevels(x, y float64, clicked bool) {
+func (g *Game) updateStations(x, y float64, clicked bool) {
 	if held(reachedButton()) {
 		g.holdFrames++
 		if g.holdFrames >= HoldFrames {
@@ -277,9 +336,37 @@ func (g *Game) updateLevels(x, y float64, clicked bool) {
 		g.OnExit()
 		return
 	}
+	for i := range Stations {
+		if stationCard(i).Contains(x, y) {
+			if !g.save.stationOpen(i) {
+				g.audio.PlayWrong()
+				g.voice.Say(g.lockedVoice(i)...)
+				return
+			}
+			g.audio.PlayClick()
+			g.enterStation(i)
+			return
+		}
+	}
+}
+
+func (g *Game) updateLevels(x, y float64, clicked bool) {
+	if !clicked {
+		return
+	}
+	if trainButton().Contains(x, y) {
+		g.audio.PlayClick()
+		g.voice.Stop()
+		g.st = stateStations
+		return
+	}
+	if w, ok := mascotWord(Stations[g.station]); ok && mascotSpot().Contains(x, y) {
+		g.voice.Say(glossa.WordVoice(w))
+		return
+	}
 	for l := glossa.Level(0); l < glossa.NumLevels; l++ {
 		if levelCard(int(l)).Contains(x, y) {
-			if !g.save.levelUnlocked(l) {
+			if !g.save.levelUnlocked(g.station, l) {
 				g.audio.PlayWrong()
 				return
 			}
@@ -296,7 +383,7 @@ func (g *Game) updateSteps(x, y float64, clicked bool) {
 	}
 	if backButton().Contains(x, y) {
 		g.audio.PlayClick()
-		g.st = stateLevels
+		g.st = stateStations
 		return
 	}
 	for i := range glossa.Steps {
@@ -304,7 +391,7 @@ func (g *Game) updateSteps(x, y float64, clicked bool) {
 			g.audio.PlayClick()
 			g.save.Reached = i
 			g.save.store()
-			g.st = stateLevels
+			g.st = stateStations
 			return
 		}
 	}
@@ -452,7 +539,7 @@ func (g *Game) updateDone(x, y float64, clicked bool) {
 			g.st = stateLevels
 			return
 		}
-		if !g.save.levelUnlocked(n) {
+		if !g.save.levelUnlocked(g.station, n) {
 			g.audio.PlayWrong()
 			return
 		}
@@ -502,10 +589,27 @@ func (g *Game) doneVoice(stars int) []string {
 	switch {
 	case g.justUnlocked:
 		keys = append(keys, glossa.VDoneOpen)
-	case stars < LevelPassStars && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.level+1):
+	case stars < LevelPassStars && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.station, g.level+1):
 		keys = append(keys, glossa.VDoneRetry)
 	}
 	return keys
+}
+
+// lockedVoice is said when the child taps a closed station: the name of
+// the first letter of its unit (the station opens when the class gets
+// there). The review station has no clip for now.
+// TODO(voice): add «Θα ανοίξει όταν μάθουμε το…» and station names.
+func (g *Game) lockedVoice(i int) []string {
+	u := Stations[i].Unit
+	if u < 0 {
+		return nil
+	}
+	first, _ := glossa.UnitRange(u)
+	step := glossa.Steps[first]
+	if glossa.IsDigraph(step) {
+		return nil
+	}
+	return []string{glossa.LetterVoice(step)}
 }
 
 // toggleVoice mutes or unmutes the narration and remembers the choice.

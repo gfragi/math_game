@@ -84,3 +84,15 @@ func TestEveryWordHasAPicture(t *testing.T) {
 		}
 	}
 }
+
+// UnitStarts must match the unit comments in Steps.
+func TestUnitStarts(t *testing.T) {
+	for i, want := range []string{"α", "θ", "ου", "ει", "τσ"} {
+		if Steps[UnitStarts[i]] != want {
+			t.Errorf("unit %d starts at %q, want %q", i+2, Steps[UnitStarts[i]], want)
+		}
+	}
+	if UnitOf(len(Steps)-1) != NumUnits()-1 || UnitOf(9) != 0 || UnitOf(10) != 1 {
+		t.Error("UnitOf")
+	}
+}

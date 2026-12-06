@@ -42,14 +42,29 @@ func reachedButton() engine.Button {
 	return engine.Button{X: sw/2 - 190, Y: 628, W: 380, H: 56}
 }
 
+// trainButton goes from a station back to the train.
+func trainButton() engine.Button {
+	return engine.Button{X: 25, Y: 22, W: 150, H: 52, Label: "Τρένο"}
+}
+
+// mascotSpot is the station's mascot, top right; tapping it says its name.
+func mascotSpot() engine.Button { return engine.Button{X: sw - 196, Y: 12, W: 80, H: 80} }
+
+// stationCard is station i's card in a 3x2 grid.
+func stationCard(i int) engine.Button {
+	const w, h, gapX, gapY = 370.0, 205.0, 28.0, 22.0
+	x := (sw - (3*w + 2*gapX)) / 2
+	return engine.Button{X: x + float64(i%3)*(w+gapX), Y: 150 + float64(i/3)*(h+gapY), W: w, H: h}
+}
+
 func levelCard(i int) engine.Button {
-	const w, h, gap = 360.0, 190.0, 30.0
+	const w, h, gap = 360.0, 190.0, 24.0
 	if i < 3 {
 		x := (sw - (3*w + 2*gap)) / 2
-		return engine.Button{X: x + float64(i)*(w+gap), Y: 165, W: w, H: h}
+		return engine.Button{X: x + float64(i)*(w+gap), Y: 120, W: w, H: h}
 	}
 	x := (sw - (2*w + gap)) / 2
-	return engine.Button{X: x + float64(i-3)*(w+gap), Y: 165 + h + 30, W: w, H: h}
+	return engine.Button{X: x + float64(i-3)*(w+gap), Y: 120 + h + 20, W: w, H: h}
 }
 
 func stepButton(i int) engine.Button {
@@ -138,6 +153,8 @@ func (g *Game) navButton(dst *ebiten.Image, b engine.Button, icon string, clr co
 
 func (g *Game) Draw(screen *ebiten.Image) {
 	switch g.st {
+	case stateStations:
+		g.drawStations(screen)
 	case stateLevels:
 		g.drawLevels(screen)
 	case stateSteps:
@@ -154,19 +171,127 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 }
 
-func (g *Game) drawLevels(screen *ebiten.Image) {
+func (g *Game) drawStations(screen *ebiten.Image) {
 	screen.Fill(bgPage)
-	g.r.DrawText(screen, "Γλώσσα", sw/2, 30, "title", navy, text.AlignCenter)
-	g.r.DrawText(screen, "Διάλεξε επίπεδο:", sw/2, 92, "large", soft, text.AlignCenter)
+	g.r.DrawText(screen, "Το Τρενάκι των Γραμμάτων", sw/2, 26, "title", navy, text.AlignCenter)
+	g.drawTickets(screen, sw/2, 92)
 	g.drawVoiceButton(screen, navy)
 	if g.OnExit != nil {
 		g.navButton(screen, exitButton(), "home", navy)
 	}
+	cur := g.save.currentStation()
+	for i, st := range Stations {
+		g.drawStationCard(screen, i, st, i == cur)
+	}
+
+	// Grown-ups: hold to say where the class has reached.
+	b := reachedButton()
+	rect(screen, b, color.RGBA{238, 243, 252, 255}, navy, 2)
+	if g.holdFrames > 0 {
+		fillW := b.W * float64(g.holdFrames) / HoldFrames
+		vector.DrawFilledRect(screen, float32(b.X), float32(b.Y), float32(fillW), float32(b.H), color.RGBA{190, 210, 245, 255}, true)
+	}
+	g.textMid(screen, reachedLabel(g.save.Reached), b, "medium", navy)
+	g.r.DrawText(screen, "για γονείς: κράτα πατημένο", sw/2, b.Y+b.H+6, "small", soft, text.AlignCenter)
+}
+
+// drawTickets is the ticket count pill centred at x.
+func (g *Game) drawTickets(screen *ebiten.Image, x, y float64) {
+	const w, h = 250.0, 40.0
+	pill := engine.Button{X: x - w/2, Y: y, W: w, H: h}
+	rect(screen, pill, color.RGBA{255, 246, 220, 255}, color.RGBA{220, 160, 40, 255}, 2)
+	drawTicket(screen, pill.X+34, pill.Y+h/2, 0.9)
+	g.textMid(screen, fmt.Sprintf("Εισιτήρια: %d", g.save.Tickets), engine.Button{X: pill.X + 56, Y: pill.Y, W: w - 66, H: h}, "medium", color.RGBA{150, 90, 10, 255})
+}
+
+func (g *Game) drawStationCard(screen *ebiten.Image, i int, st Station, current bool) {
+	card := stationCard(i)
+	th := st.Theme
+	open := g.save.stationOpen(i)
+	fill, border, titleClr := th.BgColor, th.PrimaryColor, th.PrimaryColor
+	if !open {
+		fill, border, titleClr = color.RGBA{246, 245, 247, 255}, grey, greyInk
+	} else if hover(card) {
+		border = th.AccentColor
+	}
+	rect(screen, card, fill, border, 4)
+	if open {
+		vector.DrawFilledRect(screen, float32(card.X+2), float32(card.Y+2), float32(card.W-4), 50, th.BannerColor, true)
+	}
+	g.r.DrawText(screen, st.Name, card.X+card.W/2, card.Y+12, "medium", titleClr, text.AlignCenter)
+
+	// Mascot (or every mascot, for the review station).
+	pic := engine.Button{X: card.X + 18, Y: card.Y + 64, W: 110, H: 110}
+	if w, ok := mascotWord(st); ok {
+		g.drawPicture(screen, w, pic, !open)
+	} else {
+		k := 0
+		for _, other := range Stations {
+			if w, ok := mascotWord(other); ok {
+				g.drawPicture(screen, w, engine.Button{X: pic.X + float64(k%3)*40, Y: pic.Y + 8 + float64(k/3)*52, W: 52, H: 52}, !open)
+				k++
+			}
+		}
+	}
+
+	infoX := card.X + 150
+	switch {
+	case !open && st.Unit < 0:
+		drawTicket(screen, infoX+18, card.Y+105, 1.2)
+		g.r.DrawText(screen, fmt.Sprintf("%d/%d", g.save.Tickets, st.Tickets), infoX+50, card.Y+90, "large", greyInk, text.AlignStart)
+		g.r.DrawLockIcon(screen, card.X+card.W-36, card.Y+170, 12, greyInk)
+	case !open:
+		first, _ := glossa.UnitRange(st.Unit)
+		g.r.DrawText(screen, "Ανοίγει στο", infoX, card.Y+78, "small", greyInk, text.AlignStart)
+		g.r.DrawText(screen, upperStep(glossa.Steps[first]), infoX, card.Y+104, "title", greyInk, text.AlignStart)
+		g.r.DrawLockIcon(screen, card.X+card.W-36, card.Y+170, 12, greyInk)
+	default:
+		steps := g.save.stationSteps(i)
+		g.r.DrawText(screen, "Βαγόνια", infoX, card.Y+74, "small", soft, text.AlignStart)
+		g.r.DrawText(screen, fmt.Sprintf("%d/%d", g.save.wagons(steps), len(steps)), infoX, card.Y+98, "large", th.PrimaryColor, text.AlignStart)
+		stars := 0
+		for l := glossa.Level(0); l < glossa.NumLevels; l++ {
+			stars += g.save.best(i, l)
+		}
+		g.r.DrawStar(screen, infoX+12, card.Y+165, 12, color.RGBA{255, 200, 0, 255})
+		g.r.DrawText(screen, fmt.Sprintf("%d/%d", stars, int(glossa.NumLevels)*glossa.QuestionsPerRound), infoX+30, card.Y+153, "small", ink, text.AlignStart)
+	}
+	if current && open {
+		drawEngine(screen, card.X+card.W-70, card.Y+150, 0.55, th.PrimaryColor, th.AccentColor)
+	}
+}
+
+// drawPicture draws a word's Twemoji picture inside b, faded when locked.
+func (g *Game) drawPicture(screen *ebiten.Image, w glossa.Word, b engine.Button, faded bool) {
+	img := g.picture(w)
+	if img == nil {
+		return
+	}
+	op := &ebiten.DrawImageOptions{}
+	s := b.W / float64(img.Bounds().Dx())
+	op.GeoM.Scale(s, s)
+	op.GeoM.Translate(b.X, b.Y)
+	op.Filter = ebiten.FilterLinear
+	if faded {
+		op.ColorScale.ScaleAlpha(0.3)
+	}
+	screen.DrawImage(img, op)
+}
+
+func (g *Game) drawLevels(screen *ebiten.Image) {
+	st := Stations[g.station]
+	th := &st.Theme
+	screen.Fill(th.BgColor)
+	g.r.DrawText(screen, st.Name, sw/2, 30, "title", th.PrimaryColor, text.AlignCenter)
+	g.drawVoiceButton(screen, th.PrimaryColor)
+	g.navButton(screen, trainButton(), "back", th.PrimaryColor)
+	if w, ok := mascotWord(st); ok {
+		g.drawPicture(screen, w, mascotSpot(), false)
+	}
 
 	for l := glossa.Level(0); l < glossa.NumLevels; l++ {
-		th := engine.Themes[engine.ThemeOrder[int(l)%len(engine.ThemeOrder)]]
 		card := levelCard(int(l))
-		open := g.save.levelUnlocked(l)
+		open := g.save.levelUnlocked(g.station, l)
 		fill, border := th.CardBg, th.PrimaryColor
 		titleClr, descClr := th.PrimaryColor, ink
 		if !open {
@@ -182,7 +307,7 @@ func (g *Game) drawLevels(screen *ebiten.Image) {
 			g.r.DrawLockIcon(screen, card.X+card.W/2, card.Y+135, 14, greyInk)
 			continue
 		}
-		best := g.save.Best[int(l)]
+		best := g.save.best(g.station, l)
 		for s := 0; s < glossa.QuestionsPerRound; s++ {
 			clr := color.RGBA{215, 220, 228, 255}
 			if s < best {
@@ -191,16 +316,76 @@ func (g *Game) drawLevels(screen *ebiten.Image) {
 			g.r.DrawStar(screen, card.X+card.W/2+float64(s-2)*44, card.Y+140, 17, clr)
 		}
 	}
+	g.drawTrain(screen, th, 640)
+}
 
-	// Grown-ups: hold to say where the class has reached.
-	b := reachedButton()
-	rect(screen, b, color.RGBA{238, 243, 252, 255}, navy, 2)
-	if g.holdFrames > 0 {
-		fillW := b.W * float64(g.holdFrames) / HoldFrames
-		vector.DrawFilledRect(screen, float32(b.X), float32(b.Y), float32(fillW), float32(b.H), color.RGBA{190, 210, 245, 255}, true)
+// drawTrain draws the station's train along the bottom: the engine, then
+// one wagon per step the class has reached, coloured once earned.
+func (g *Game) drawTrain(screen *ebiten.Image, th *engine.Theme, railY float64) {
+	vector.StrokeLine(screen, 20, float32(railY+34), float32(sw-20), float32(railY+34), 4, color.RGBA{140, 120, 100, 255}, true)
+	steps := g.save.stationSteps(g.station)
+	n := float64(len(steps))
+	const engineW, gap = 150.0, 8.0
+	avail := sw - 60 - engineW
+	w := math.Min(92, (avail-(n-1)*gap)/math.Max(n, 1))
+	x := sw - 30 - engineW
+	drawEngine(screen, x+engineW/2, railY, 1, th.PrimaryColor, th.AccentColor)
+	for k := len(steps) - 1; k >= 0; k-- {
+		x -= gap + w
+		g.drawWagon(screen, engine.Button{X: x, Y: railY - 36, W: w, H: 58}, upperStep(glossa.Steps[steps[k]]), g.save.hasWagon(steps[k]), th)
 	}
-	g.textMid(screen, reachedLabel(g.save.Reached), b, "medium", navy)
-	g.r.DrawText(screen, "για γονείς: κράτα πατημένο", sw/2, b.Y+b.H+6, "small", soft, text.AlignCenter)
+}
+
+func (g *Game) drawWagon(screen *ebiten.Image, b engine.Button, label string, earned bool, th *engine.Theme) {
+	fill, border, clr := white, greyInk, greyInk
+	if earned {
+		fill, border, clr = th.AccentColor, th.PrimaryColor, white
+	}
+	rect(screen, b, fill, border, 3)
+	for _, wx := range []float64{b.X + b.W*0.25, b.X + b.W*0.75} {
+		vector.DrawFilledCircle(screen, float32(wx), float32(b.Y+b.H+4), float32(math.Min(10, b.W/7)), color.RGBA{60, 60, 70, 255}, true)
+	}
+	size := "large"
+	if b.W < 48 {
+		size = "small"
+	} else if b.W < 70 {
+		size = "medium"
+	}
+	g.textMid(screen, label, b, size, clr)
+}
+
+// drawEngine draws the locomotive centred at cx, its wheels on y (scale 1
+// is about 150 px wide), facing right.
+func drawEngine(screen *ebiten.Image, cx, y, s float64, body, trim color.RGBA) {
+	f := func(v float64) float32 { return float32(v) }
+	x0 := cx - 75*s
+	// boiler, cabin, roof, chimney
+	vector.DrawFilledRect(screen, f(x0+40*s), f(y-40*s), f(100*s), f(50*s), body, true)
+	vector.DrawFilledRect(screen, f(x0), f(y-80*s), f(50*s), f(90*s), body, true)
+	vector.DrawFilledRect(screen, f(x0-6*s), f(y-88*s), f(62*s), f(10*s), trim, true)
+	vector.DrawFilledRect(screen, f(x0+110*s), f(y-66*s), f(18*s), f(26*s), trim, true)
+	vector.DrawFilledRect(screen, f(x0+10*s), f(y-68*s), f(30*s), f(24*s), color.RGBA{230, 245, 255, 255}, true)
+	// front light
+	vector.DrawFilledCircle(screen, f(x0+140*s), f(y-22*s), f(7*s), color.RGBA{255, 220, 90, 255}, true)
+	for _, wx := range []float64{20, 62, 108} {
+		vector.DrawFilledCircle(screen, f(x0+wx*s), f(y+14*s), f(15*s), color.RGBA{60, 60, 70, 255}, true)
+		vector.DrawFilledCircle(screen, f(x0+wx*s), f(y+14*s), f(5*s), trim, true)
+	}
+}
+
+// drawTicket draws a small ticket icon centred at (cx, cy).
+func drawTicket(screen *ebiten.Image, cx, cy, s float64) {
+	f := func(v float64) float32 { return float32(v) }
+	vector.DrawFilledRect(screen, f(cx-18*s), f(cy-11*s), f(36*s), f(22*s), color.RGBA{250, 190, 60, 255}, true)
+	vector.DrawFilledCircle(screen, f(cx-18*s), f(cy), f(5*s), color.RGBA{255, 246, 220, 255}, true)
+	vector.DrawFilledCircle(screen, f(cx+18*s), f(cy), f(5*s), color.RGBA{255, 246, 220, 255}, true)
+	vector.StrokeLine(screen, f(cx+6*s), f(cy-8*s), f(cx+6*s), f(cy+8*s), 2, color.RGBA{200, 120, 20, 255}, true)
+}
+
+// upperStep is a step as shown on a wagon: capital first letter (Α, Μπ).
+func upperStep(step string) string {
+	rs := []rune(step)
+	return strings.ToUpper(string(rs[0])) + string(rs[1:])
 }
 
 func (g *Game) drawSteps(screen *ebiten.Image) {
@@ -374,17 +559,40 @@ func (g *Game) drawDone(screen *ebiten.Image) {
 		}
 		g.r.DrawStar(screen, sw/2+float64(i-2)*80, card.Y+150, 24, clr)
 	}
-	g.r.DrawText(screen, fmt.Sprintf("Αστέρια: %d/%d", stars, len(g.grades)), sw/2, card.Y+215, "large", ink, text.AlignCenter)
+	g.r.DrawText(screen, fmt.Sprintf("Αστέρια: %d/%d", stars, len(g.grades)), sw/2, card.Y+200, "large", ink, text.AlignCenter)
+	drawTicket(screen, sw/2-150, card.Y+262, 1.1)
+	g.r.DrawText(screen, fmt.Sprintf("+%d εισιτήρια   Σύνολο: %d", g.lastTickets, g.save.Tickets), sw/2+15, card.Y+248, "medium", color.RGBA{150, 90, 10, 255}, text.AlignCenter)
+	var lines []string
+	if len(g.newWagons) > 0 {
+		var ws []string
+		for _, w := range g.newWagons {
+			ws = append(ws, upperStep(w))
+		}
+		lines = append(lines, "Νέο βαγόνι: "+strings.Join(ws, ", ")+"!")
+	}
+	if g.reviewOpened {
+		lines = append(lines, "Άνοιξε ο σταθμός «Η Γιορτή»!")
+	}
 	switch {
 	case g.justUnlocked:
-		g.r.DrawText(screen, "Άνοιξε το επόμενο επίπεδο!", sw/2, card.Y+265, "large", green, text.AlignCenter)
-	case stars < LevelPassStars && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.level+1):
-		g.r.DrawText(screen, fmt.Sprintf("Μάζεψε %d αστέρια για το επόμενο επίπεδο.", LevelPassStars), sw/2, card.Y+265, "medium", soft, text.AlignCenter)
+		lines = append(lines, "Άνοιξε το επόμενο επίπεδο!")
+	case stars < LevelPassStars && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.station, g.level+1):
+		lines = append(lines, fmt.Sprintf("Μάζεψε %d αστέρια για το επόμενο επίπεδο.", LevelPassStars))
+	}
+	for k, l := range lines {
+		if k > 1 {
+			break
+		}
+		clr, size := green, "medium"
+		if strings.HasPrefix(l, "Μάζεψε") {
+			clr = soft
+		}
+		g.r.DrawText(screen, l, sw/2, card.Y+290+float64(k)*36, size, clr, text.AlignCenter)
 	}
 	replay, levels, next := doneButtons()
 	for _, b := range []engine.Button{replay, levels, next} {
 		fill, clr := th.PrimaryColor, white
-		if b == next && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.level+1) {
+		if b == next && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.station, g.level+1) {
 			fill, clr = grey, greyInk
 		}
 		rect(screen, b, fill, th.PrimaryColor, 0)
@@ -398,7 +606,7 @@ func (g *Game) drawDone(screen *ebiten.Image) {
 // voiceButton is the speaker on/off toggle for a screen.
 func voiceButton(st state) engine.Button {
 	switch st {
-	case stateLevels:
+	case stateStations, stateLevels:
 		return engine.Button{X: sw - 100, Y: 22, W: 64, H: 52}
 	case statePlaying:
 		return engine.Button{X: 190, Y: 18, W: 60, H: 48}
