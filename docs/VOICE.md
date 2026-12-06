@@ -1,5 +1,10 @@
 # Greek voice prompts (Φωνή)
 
+Both games speak: the math game (`game/voice/lines.go`, clips in `game/assets/voice`)
+and Γλώσσα (`glossa/voice.go`, clips in `glossagame/assets/voice`: phrases, letter
+names and every word in the bank). Add `-set glossa` to the `cmd/voicegen` commands
+below to work on Γλώσσα. The player itself is `engine/narrator.go`, shared by both.
+
 Every instruction the child sees is also spoken in Greek, from audio clips
 that ship inside the game. Nothing is fetched at run time, so the voice works
 offline on the web build and on macOS, and no text is sent to any service.
@@ -10,7 +15,7 @@ offline on the web build and on macOS, and no text is sent to any service.
 |---|---|---|
 | Line list | `game/voice/lines.go` | Every clip: key, Greek text, note for the speaker. The single source for the game and the generator. |
 | Clips | `game/assets/voice/<key>.ogg` | Mono Ogg Vorbis, 22.05 kHz, embedded with `go:embed`. |
-| Narrator | `game/narrator.go` | Plays a queue of clips back to back. A new `Say` stops the old one. A missing clip is skipped. |
+| Narrator | `engine/narrator.go` | Plays a queue of clips back to back. A new `Say` stops the old one. A missing clip is skipped. |
 | Wiring | `game/math.go`, `game/game.go`, `game/voice_ui.go` | Which clips each question, hint and screen says. Speaker toggle and replay button. |
 | Generator | `cmd/voicegen` | Makes clips from a TTS command or from human recordings, and exports a recording script. |
 
@@ -42,7 +47,7 @@ Needs Go and `ffmpeg`. Each clip is trimmed of silence and loudness-normalised.
 Existing clips are kept unless you pass `-force`.
 
 ```bash
-# Current voice: Azure neural "el-GR-AthinaNeural" (free F0 tier, ~1,600 characters in all)
+# Current voice: Azure neural "el-GR-AthinaNeural" (free F0 tier, ~3,000 characters for both games)
 go run ./cmd/voicegen -script lines.csv
 python3 tools/azure_tts.py --lines lines.csv --voice el-GR-AthinaNeural --out azure_athina
 go run ./cmd/voicegen -force -from azure_athina

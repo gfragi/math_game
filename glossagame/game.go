@@ -5,8 +5,10 @@ package glossagame
 
 import (
 	"bytes"
+	"embed"
 	"image"
 	_ "image/png"
+	"io/fs"
 	"math"
 	"math/rand"
 	"strings"
@@ -36,6 +38,19 @@ type particle struct {
 	clr                [4]uint8
 }
 
+// Voice clips (see glossa/voice.go), embedded so the game works offline.
+//
+//go:embed assets/voice
+var voiceFS embed.FS
+
+func voiceClips() fs.FS {
+	sub, err := fs.Sub(voiceFS, "assets/voice")
+	if err != nil {
+		return nil
+	}
+	return sub
+}
+
 // Game is the Γλώσσα game. OnExit, when set, is called by the «Αρχή»
 // button so the app can show the subject picker again.
 type Game struct {
@@ -43,6 +58,7 @@ type Game struct {
 
 	r     *engine.Renderer
 	audio *engine.AudioManager
+	voice *engine.Narrator
 	save  SaveData
 	gen   glossa.Generator
 	st    state
@@ -76,18 +92,24 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	snd := engine.NewAudioManager()
 	g := &Game{
 		r:        r,
-		audio:    engine.NewAudioManager(),
+		audio:    snd,
+		voice:    engine.NewNarrator(snd.Context(), voiceClips()),
 		save:     loadSave(),
 		pictures: map[string]*ebiten.Image{},
 	}
+	g.voice.Enabled = !g.save.VoiceOff
 	g.gen = glossa.Generator{Rand: rand.New(rand.NewSource(time.Now().UnixNano())), Reached: g.save.Reached}
 	return g, nil
 }
 
 // Show returns to the level list; the app calls it when the child picks Γλώσσα.
-func (g *Game) Show() { g.st = stateLevels }
+func (g *Game) Show() {
+	g.st = stateLevels
+	g.voice.Say(glossa.VMenu)
+}
 
 func (g *Game) theme() *engine.Theme {
 	return engine.Themes[engine.ThemeOrder[int(g.level)%len(engine.ThemeOrder)]]
@@ -121,6 +143,7 @@ func (g *Game) loadQuestion() {
 	g.found = map[int]bool{}
 	g.wrong = map[int]bool{}
 	g.hint = false
+	g.voice.Say(g.q.PromptVoice()...)
 }
 
 func (g *Game) grade() {
@@ -133,6 +156,7 @@ func (g *Game) grade() {
 		g.grades[g.qi] = 0
 	}
 	g.audio.PlayCorrect()
+	g.voice.Say([]string{glossa.VPraise1, glossa.VPraise2, glossa.VPraise3}[rand.Intn(3)])
 	g.confetti(engine.ScreenWidth/2, 300, 40)
 	g.successTimer = 50
 	g.save.store()
@@ -154,6 +178,7 @@ func (g *Game) finishRound() {
 	g.save.store()
 	g.st = stateDone
 	g.audio.PlayFanfare()
+	g.voice.Say(g.doneVoice(stars)...)
 	g.confetti(engine.ScreenWidth/2, 200, 120)
 }
 
@@ -187,7 +212,12 @@ func held(b engine.Button) bool {
 }
 
 func (g *Game) Update() error {
+	g.voice.Update()
 	x, y, clicked := pointer()
+	if clicked && g.st != stateSteps && voiceButton(g.st).Contains(x, y) {
+		g.toggleVoice()
+		return nil
+	}
 	if g.wobble > 0 {
 		g.wobble--
 	}
@@ -242,6 +272,7 @@ func (g *Game) updateLevels(x, y float64, clicked bool) {
 		return
 	}
 	if g.OnExit != nil && exitButton().Contains(x, y) {
+		g.voice.Stop()
 		g.audio.PlayClick()
 		g.OnExit()
 		return
@@ -283,6 +314,11 @@ func (g *Game) updatePlaying(x, y float64, clicked bool) {
 	if clicked && levelsButton().Contains(x, y) {
 		g.audio.PlayClick()
 		g.st = stateLevels
+		g.voice.Say(glossa.VMenu)
+		return
+	}
+	if clicked && (replayButton().Contains(x, y) || (g.q.Level != glossa.LevelFindLetter && pictureCard().Contains(x, y))) {
+		g.voice.Say(g.q.PromptVoice()...)
 		return
 	}
 	if g.q.Level == glossa.LevelFindLetter {
@@ -325,6 +361,7 @@ func (g *Game) tapCell(i int) {
 		g.found[i] = true
 		g.save.record(g.q.Target, true)
 		g.audio.PlayClick()
+		g.voice.Say(glossa.LetterVoice(g.q.Target))
 		c := gridCell(i, len(g.q.Grid))
 		g.confetti(c.X+c.W/2, c.Y+c.H/2, 10)
 		for j, t := range g.q.IsTarget {
@@ -392,6 +429,7 @@ func (g *Game) mistake() {
 	g.hint = true
 	g.wobble = 25
 	g.audio.PlayWrong()
+	g.voice.Say(g.q.HintVoice()...)
 }
 
 func (g *Game) updateDone(x, y float64, clicked bool) {
@@ -406,6 +444,7 @@ func (g *Game) updateDone(x, y float64, clicked bool) {
 	case levels.Contains(x, y):
 		g.audio.PlayClick()
 		g.st = stateLevels
+		g.voice.Say(glossa.VMenu)
 	case next.Contains(x, y):
 		n := g.level + 1
 		if n >= glossa.NumLevels {
@@ -452,4 +491,32 @@ func (g *Game) Layout(int, int) (int, int) { return engine.ScreenWidth, engine.S
 
 func reachedLabel(i int) string {
 	return "Φτάσαμε στο: " + strings.ToUpper(glossa.Steps[i])
+}
+
+// doneVoice follows the end-of-round card: title, then unlocked or retry.
+func (g *Game) doneVoice(stars int) []string {
+	keys := []string{glossa.VDoneGood}
+	if stars < LevelPassStars {
+		keys = []string{glossa.VDoneTry}
+	}
+	switch {
+	case g.justUnlocked:
+		keys = append(keys, glossa.VDoneOpen)
+	case stars < LevelPassStars && g.level+1 < glossa.NumLevels && !g.save.levelUnlocked(g.level+1):
+		keys = append(keys, glossa.VDoneRetry)
+	}
+	return keys
+}
+
+// toggleVoice mutes or unmutes the narration and remembers the choice.
+func (g *Game) toggleVoice() {
+	g.audio.PlayClick()
+	g.voice.Enabled = !g.voice.Enabled
+	g.save.VoiceOff = !g.voice.Enabled
+	g.save.store()
+	if !g.voice.Enabled {
+		g.voice.Stop()
+	} else if g.st == statePlaying {
+		g.voice.Say(g.q.PromptVoice()...)
+	}
 }

@@ -158,6 +158,7 @@ func (g *Game) drawLevels(screen *ebiten.Image) {
 	screen.Fill(bgPage)
 	g.r.DrawText(screen, "Γλώσσα", sw/2, 30, "title", navy, text.AlignCenter)
 	g.r.DrawText(screen, "Διάλεξε επίπεδο:", sw/2, 92, "large", soft, text.AlignCenter)
+	g.drawVoiceButton(screen, navy)
 	if g.OnExit != nil {
 		g.navButton(screen, exitButton(), "home", navy)
 	}
@@ -247,7 +248,9 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 	g.r.DrawStarMeter(screen, sw-285, 42, g.grades)
 	g.r.DrawText(screen, fmt.Sprintf("%d/%d", min(g.qi+1, len(g.qs)), len(g.qs)), sw-45, 31, "small", th.TextColor, text.AlignStart)
 
+	g.drawVoiceButton(screen, th.PrimaryColor)
 	g.r.DrawText(screen, g.q.Prompt(), sw/2, 104, "title", th.TextColor, text.AlignCenter)
+	g.drawReplayButton(screen, th)
 	if g.hint {
 		g.r.DrawText(screen, g.q.Hint(), sw/2, 158, "medium", th.AccentColor, text.AlignCenter)
 	}
@@ -283,7 +286,7 @@ func (g *Game) drawGrid(screen *ebiten.Image, th *engine.Theme) {
 
 func (g *Game) drawWord(screen *ebiten.Image, th *engine.Theme) {
 	// Picture card on the left.
-	card := engine.Button{X: 90, Y: 200, W: 270, H: 270}
+	card := pictureCard()
 	rect(screen, card, white, th.PrimaryColor, 4)
 	if img := g.picture(g.q.Word); img != nil {
 		op := &ebiten.DrawImageOptions{}
@@ -390,4 +393,44 @@ func (g *Game) drawDone(screen *ebiten.Image) {
 		}
 		g.textMid(screen, b.Label, b, "medium", clr)
 	}
+}
+
+// voiceButton is the speaker on/off toggle for a screen.
+func voiceButton(st state) engine.Button {
+	switch st {
+	case stateLevels:
+		return engine.Button{X: sw - 100, Y: 22, W: 64, H: 52}
+	case statePlaying:
+		return engine.Button{X: 190, Y: 18, W: 60, H: 48}
+	}
+	return engine.Button{}
+}
+
+// replayButton says the instruction again.
+func replayButton() engine.Button { return engine.Button{X: sw - 110, Y: 98, W: 60, H: 60} }
+
+// pictureCard is the word's picture; tapping it says the word again.
+func pictureCard() engine.Button { return engine.Button{X: 90, Y: 200, W: 270, H: 270} }
+
+func (g *Game) drawVoiceButton(screen *ebiten.Image, clr color.RGBA) {
+	b := voiceButton(g.st)
+	border := clr
+	if hover(b) {
+		border = g.theme().AccentColor
+	}
+	rect(screen, b, white, border, 3)
+	engine.DrawSpeakerIcon(screen, b.X+b.W/2-6, b.Y+b.H/2, 13, border, g.voice.Enabled)
+}
+
+func (g *Game) drawReplayButton(screen *ebiten.Image, th *engine.Theme) {
+	if !g.voice.Enabled {
+		return
+	}
+	b := replayButton()
+	bg := th.PrimaryColor
+	if hover(b) || g.voice.Speaking() {
+		bg = th.AccentColor
+	}
+	vector.DrawFilledCircle(screen, float32(b.X+b.W/2), float32(b.Y+b.H/2), float32(b.W/2), bg, true)
+	engine.DrawSpeakerIcon(screen, b.X+b.W/2-6, b.Y+b.H/2, 13, white, true)
 }

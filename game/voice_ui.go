@@ -2,7 +2,6 @@ package game
 
 import (
 	"image/color"
-	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -108,7 +107,7 @@ func (g *Game) drawVoiceButton(screen *ebiten.Image, btn Button, clr color.RGBA)
 	}
 	vector.DrawFilledRect(screen, float32(btn.X), float32(btn.Y), float32(btn.W), float32(btn.H), color.RGBA{255, 255, 255, 255}, true)
 	vector.StrokeRect(screen, float32(btn.X), float32(btn.Y), float32(btn.W), float32(btn.H), thick, border, true)
-	drawSpeakerIcon(screen, btn.X+btn.W/2-6, btn.Y+btn.H/2, 13, border, g.voice.Enabled)
+	engine.DrawSpeakerIcon(screen, btn.X+btn.W/2-6, btn.Y+btn.H/2, 13, border, g.voice.Enabled)
 }
 
 // drawReplayButton is the round speaker next to the prompt: tap to hear it again.
@@ -121,28 +120,5 @@ func (g *Game) drawReplayButton(screen *ebiten.Image) {
 		bg = g.theme.AccentColor
 	}
 	vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(r), bg, true)
-	drawSpeakerIcon(screen, cx-6, cy, 13, color.RGBA{255, 255, 255, 255}, true)
-}
-
-// drawSpeakerIcon draws a speaker centred near (cx, cy): sound waves when on, a cross when off.
-func drawSpeakerIcon(screen *ebiten.Image, cx, cy, size float64, clr color.RGBA, on bool) {
-	s := size
-	vector.DrawFilledRect(screen, float32(cx-s), float32(cy-s*0.4), float32(s*0.6), float32(s*0.8), clr, true)
-	engine.FillPoly(screen, clr, cx-s*0.45, cy-s*0.4, cx+s*0.25, cy-s, cx+s*0.25, cy+s, cx-s*0.45, cy+s*0.4)
-	if !on {
-		x0 := cx + s*0.55
-		vector.StrokeLine(screen, float32(x0), float32(cy-s*0.45), float32(x0+s*0.9), float32(cy+s*0.45), 3, clr, true)
-		vector.StrokeLine(screen, float32(x0), float32(cy+s*0.45), float32(x0+s*0.9), float32(cy-s*0.45), 3, clr, true)
-		return
-	}
-	for _, r := range []float64{s * 0.75, s * 1.25} {
-		const steps = 8
-		for i := 0; i < steps; i++ {
-			a0 := -math.Pi/4 + math.Pi/2*float64(i)/steps
-			a1 := -math.Pi/4 + math.Pi/2*float64(i+1)/steps
-			x0, y0 := cx+s*0.25+r*math.Cos(a0), cy+r*math.Sin(a0)
-			x1, y1 := cx+s*0.25+r*math.Cos(a1), cy+r*math.Sin(a1)
-			vector.StrokeLine(screen, float32(x0), float32(y0), float32(x1), float32(y1), 2.5, clr, true)
-		}
-	}
+	engine.DrawSpeakerIcon(screen, cx-6, cy, 13, color.RGBA{255, 255, 255, 255}, true)
 }
