@@ -74,3 +74,16 @@ func TestMissingSyllable(t *testing.T) {
 		t.Errorf("Syllables(πατάτα) = %q", Syllables("πατάτα"))
 	}
 }
+
+// A class set to the very first letter has no decodable words yet; every
+// level must still give a full round instead of crashing.
+func TestRoundAtEveryStep(t *testing.T) {
+	for reached := range Steps {
+		g := Generator{Rand: rand.New(rand.NewSource(1)), Reached: reached}
+		for lv := Level(0); lv < NumLevels; lv++ {
+			if n := len(g.Round(lv)); n != QuestionsPerRound {
+				t.Fatalf("step %d level %d: %d questions", reached, lv, n)
+			}
+		}
+	}
+}

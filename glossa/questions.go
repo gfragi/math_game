@@ -198,13 +198,28 @@ func (g *Generator) candidates(ok func(Word) bool) []Word {
 // Round builds QuestionsPerRound questions for a level. If too few words
 // fit, words repeat rather than the round coming up short.
 func (g *Generator) Round(level Level) []Question {
-	if level == LevelFindLetter {
+	var words []Word
+	if level != LevelFindLetter {
+		words = g.wordsFor(level)
+	}
+	if len(words) == 0 {
+		// Very early in the year no word may be decodable yet: practise
+		// finding letters instead of crashing on an empty list.
 		qs := make([]Question, QuestionsPerRound)
 		for i := range qs {
 			qs[i] = g.findLetter(i)
 		}
 		return qs
 	}
+	qs := make([]Question, QuestionsPerRound)
+	for i := range qs {
+		qs[i] = g.wordQuestion(level, words[i%len(words)])
+	}
+	return qs
+}
+
+// wordsFor lists the words a level can use at the class's step.
+func (g *Generator) wordsFor(level Level) []Word {
 	var ok func(Word) bool
 	switch level {
 	case LevelMissingSyllable:
@@ -218,11 +233,7 @@ func (g *Generator) Round(level Level) []Question {
 	if len(words) == 0 {
 		words = g.candidates(func(Word) bool { return true })
 	}
-	qs := make([]Question, QuestionsPerRound)
-	for i := range qs {
-		qs[i] = g.wordQuestion(level, words[i%len(words)])
-	}
-	return qs
+	return words
 }
 
 // hasOpenLastSyllable: the word ends vowel + consonant + vowel, so the last

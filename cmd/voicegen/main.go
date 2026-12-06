@@ -2,6 +2,8 @@
 //
 // It reads the line list in game/voice and can:
 //
+// Add -set glossa to work on the Γλώσσα game's lines instead of the math game's.
+//
 //	go run ./cmd/voicegen -script voice_script.csv
 //	    write a recording script (key, file, text, note) for a human voice
 //
@@ -27,10 +29,12 @@ import (
 	"strings"
 
 	"school_games/game/voice"
+	"school_games/glossa"
 )
 
 func main() {
-	out := flag.String("out", "game/assets/voice", "folder for the .ogg clips")
+	set := flag.String("set", "math", "which game's lines: math or glossa")
+	out := flag.String("out", "", "folder for the .ogg clips (default: the game's assets/voice)")
 	script := flag.String("script", "", "write a recording script CSV to this file and exit")
 	from := flag.String("from", "", "folder of recordings named <key>.<ext>")
 	tts := flag.String("tts", "", "TTS command; {text} and {out} (a .wav/.aiff path) are replaced")
@@ -38,7 +42,23 @@ func main() {
 	only := flag.String("only", "", "comma-separated keys to process (default: all)")
 	flag.Parse()
 
-	lines := voice.All()
+	var lines []voice.Line
+	switch *set {
+	case "math":
+		lines = voice.All()
+		if *out == "" {
+			*out = "game/assets/voice"
+		}
+	case "glossa":
+		for _, l := range glossa.VoiceLines() {
+			lines = append(lines, voice.Line{Key: l.Key, Text: l.Text, Note: l.Note})
+		}
+		if *out == "" {
+			*out = "glossagame/assets/voice"
+		}
+	default:
+		log.Fatalf("unknown -set %q (math or glossa)", *set)
+	}
 	if *only != "" {
 		want := map[string]bool{}
 		for _, k := range strings.Split(*only, ",") {

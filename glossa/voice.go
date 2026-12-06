@@ -1,0 +1,152 @@
+package glossa
+
+import (
+	"sort"
+	"strings"
+)
+
+// VoiceLine is one spoken clip for the Γλώσσα game, stored as
+// glossagame/assets/voice/<Key>.ogg. cmd/voicegen -set glossa makes them.
+type VoiceLine struct {
+	Key, Text, Note string
+}
+
+// Fixed clip keys. Sentences that name a word or letter are spoken as two
+// clips: the phrase, then the word («Ποιο γράμμα λείπει από τη λέξη» + «κότα»).
+const (
+	VFindA     = "find_a" // "Πάτα όλα τα" + letter name
+	VFindB     = "find_b" // "κεφαλαία και μικρά!"
+	VFirst     = "first"  // + word
+	VSyllable  = "syllable"
+	VMissing   = "missing"
+	VSpell     = "spell"
+	VHintFind  = "hint_find"
+	VHintFirst = "hint_first"
+	VHintSyl   = "hint_syl" // + word
+	VHintSlow  = "hint_slow"
+	VPraise1   = "praise_1"
+	VPraise2   = "praise_2"
+	VPraise3   = "praise_3"
+	VMenu      = "menu_level"
+	VDoneGood  = "done_good"
+	VDoneTry   = "done_try"
+	VDoneOpen  = "done_open"
+	VDoneRetry = "done_retry"
+)
+
+// VoicePassStars is the star count the VDoneRetry clip says; a test keeps it
+// equal to glossagame.LevelPassStars.
+const VoicePassStars = 4
+
+var voiceFixed = []VoiceLine{
+	{VFindA, "Πάτα όλα τα", "Ακολουθεί όνομα γράμματος."},
+	{VFindB, "κεφαλαία και μικρά!", ""},
+	{VFirst, "Με ποιο γράμμα αρχίζει η λέξη", "Ακολουθεί η λέξη, ερωτηματικός τόνος."},
+	{VSyllable, "Ποια συλλαβή λείπει από τη λέξη", "Ακολουθεί η λέξη."},
+	{VMissing, "Ποιο γράμμα λείπει από τη λέξη", "Ακολουθεί η λέξη."},
+	{VSpell, "Γράψε τη λέξη", "Ακολουθεί η λέξη."},
+	{VHintFind, "Ψάξε και τα κεφαλαία και τα μικρά!", ""},
+	{VHintFirst, "Πες τη λέξη αργά: ποιος είναι ο πρώτος ήχος;", ""},
+	{VHintSyl, "Χώρισε τη λέξη σε συλλαβές:", "Ακολουθεί η λέξη."},
+	{VHintSlow, "Πες τη λέξη αργά, γράμμα γράμμα.", ""},
+	{VPraise1, "Μπράβο!", ""},
+	{VPraise2, "Σωστά!", ""},
+	{VPraise3, "Τέλεια!", ""},
+	{VMenu, "Διάλεξε επίπεδο!", ""},
+	{VDoneGood, "Μπράβο!", ""},
+	{VDoneTry, "Καλή προσπάθεια!", ""},
+	{VDoneOpen, "Άνοιξε το επόμενο επίπεδο!", ""},
+	{VDoneRetry, "Μάζεψε τέσσερα αστέρια για το επόμενο επίπεδο.", ""},
+}
+
+// letterNames are the Greek names of the letters, spoken in «Βρες το γράμμα».
+var letterNames = map[string]string{
+	"α": "άλφα", "β": "βήτα", "γ": "γάμμα", "δ": "δέλτα", "ε": "έψιλον", "ζ": "ζήτα",
+	"η": "ήτα", "θ": "θήτα", "ι": "γιώτα", "κ": "κάπα", "λ": "λάμδα", "μ": "μι",
+	"ν": "νι", "ξ": "ξι", "ο": "όμικρον", "π": "πι", "ρ": "ρο", "σ": "σίγμα",
+	"τ": "ταυ", "υ": "ύψιλον", "φ": "φι", "χ": "χι", "ψ": "ψι", "ω": "ωμέγα",
+}
+
+var latin = map[rune]string{
+	'α': "a", 'β': "v", 'γ': "g", 'δ': "d", 'ε': "e", 'ζ': "z", 'η': "i", 'θ': "th",
+	'ι': "i", 'κ': "k", 'λ': "l", 'μ': "m", 'ν': "n", 'ξ': "x", 'ο': "o", 'π': "p",
+	'ρ': "r", 'σ': "s", 'τ': "t", 'υ': "y", 'φ': "f", 'χ': "ch", 'ψ': "ps", 'ω': "o",
+	'ϊ': "i", 'ϋ': "y", 'ΐ': "i", 'ΰ': "y",
+}
+
+// translit gives an ASCII file name for a word (accents dropped).
+func translit(s string) string {
+	var b strings.Builder
+	for _, r := range stripAccent.Replace(strings.ToLower(s)) {
+		if l, ok := latin[r]; ok {
+			b.WriteString(l)
+		} else if r < 128 && r != ' ' {
+			b.WriteRune(r)
+		} else {
+			b.WriteRune('_')
+		}
+	}
+	return b.String()
+}
+
+// WordVoice is the clip key that says a word.
+func WordVoice(w Word) string { return "w_" + translit(w.Text) }
+
+// LetterVoice is the clip key that says a letter's name ("ταυ").
+func LetterVoice(letter string) string {
+	return "l_" + strings.Map(func(r rune) rune {
+		if r < 128 {
+			return r
+		}
+		return -1
+	}, translit(letterNames[baseLetter(letter)]))
+}
+
+// PromptVoice is what the narrator says for a question.
+func (q Question) PromptVoice() []string {
+	switch q.Level {
+	case LevelFindLetter:
+		return []string{VFindA, LetterVoice(q.Target), VFindB}
+	case LevelFirstLetter:
+		return []string{VFirst, WordVoice(q.Word)}
+	case LevelMissingSyllable:
+		return []string{VSyllable, WordVoice(q.Word)}
+	case LevelMissingLetter:
+		return []string{VMissing, WordVoice(q.Word)}
+	default:
+		return []string{VSpell, WordVoice(q.Word)}
+	}
+}
+
+// HintVoice matches Hint.
+func (q Question) HintVoice() []string {
+	switch q.Level {
+	case LevelFindLetter:
+		return []string{VHintFind}
+	case LevelFirstLetter:
+		return []string{VHintFirst, WordVoice(q.Word)}
+	case LevelMissingSyllable:
+		return []string{VHintSyl, WordVoice(q.Word)}
+	default:
+		return []string{VHintSlow, WordVoice(q.Word)}
+	}
+}
+
+// VoiceLines lists every Γλώσσα clip, sorted by key.
+func VoiceLines() []VoiceLine {
+	out := append([]VoiceLine(nil), voiceFixed...)
+	for l, name := range letterNames {
+		out = append(out, VoiceLine{LetterVoice(l), name, "Όνομα γράμματος."})
+	}
+	seen := map[string]bool{}
+	for _, w := range Words {
+		k := WordVoice(w)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, VoiceLine{k, w.Text, "Λέξη, καθαρά και λίγο αργά."})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out
+}

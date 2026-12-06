@@ -22,6 +22,8 @@ type SaveData struct {
 	// Letters counts right and wrong answers per letter key, for a later
 	// parent view: [0] right, [1] wrong.
 	Letters map[string][2]int `json:"letters,omitempty"`
+	// VoiceOff: the child or a grown-up muted the narration.
+	VoiceOff bool `json:"voice_off,omitempty"`
 }
 
 func defaultSave() SaveData {

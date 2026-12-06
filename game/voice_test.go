@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"testing"
 
+	"school_games/engine"
 	"school_games/game/voice"
 )
 
@@ -47,9 +48,9 @@ func TestHelpClipMatchesPassStars(t *testing.T) {
 
 // Each embedded clip must decode as Vorbis at the game's sample rate.
 func TestClipsDecode(t *testing.T) {
-	n := &Narrator{clips: mustSubVoiceFS(t), cache: map[string][]byte{}}
+	n := engine.NewNarrator(nil, mustSubVoiceFS(t))
 	for _, l := range voice.All() {
-		if pcm := n.load(l.Key); len(pcm) < sampleRate/10 { // < ~25 ms of stereo 16-bit audio
+		if pcm := n.Load(l.Key); len(pcm) < sampleRate/10 { // < ~25 ms of stereo 16-bit audio
 			t.Errorf("clip %s decoded to %d bytes", l.Key, len(pcm))
 		}
 	}

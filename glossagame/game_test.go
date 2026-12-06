@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"testing"
 
+	"school_games/engine"
 	"school_games/glossa"
 )
 
@@ -83,5 +84,34 @@ func TestWrongKeyIsDisabledUntilTheNextLetter(t *testing.T) {
 	}
 	if g.answer(want) != wordDone {
 		t.Error("the right key should finish a one-blank word")
+	}
+}
+
+// Every clip a round can ask for exists, and each clip decodes.
+func TestVoiceClips(t *testing.T) {
+	n := engine.NewNarrator(nil, voiceClips())
+	for _, l := range glossa.VoiceLines() {
+		if pcm := n.Load(l.Key); len(pcm) < 4410 {
+			t.Errorf("clip %s (%q) missing or empty: run go run ./cmd/voicegen -set glossa", l.Key, l.Text)
+		}
+	}
+	known := map[string]bool{}
+	for _, l := range glossa.VoiceLines() {
+		known[l.Key] = true
+	}
+	for reached := range glossa.Steps {
+		gen := glossa.Generator{Rand: rand.New(rand.NewSource(int64(reached))), Reached: reached}
+		for lv := glossa.Level(0); lv < glossa.NumLevels; lv++ {
+			for _, q := range gen.Round(lv) {
+				for _, k := range append(q.PromptVoice(), q.HintVoice()...) {
+					if !known[k] {
+						t.Fatalf("level %d asks for unknown clip %s", lv, k)
+					}
+				}
+			}
+		}
+	}
+	if glossa.VoicePassStars != LevelPassStars {
+		t.Fatalf("done_retry clip says %d stars, LevelPassStars is %d", glossa.VoicePassStars, LevelPassStars)
 	}
 }
