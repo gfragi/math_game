@@ -1,7 +1,7 @@
 # 🌟 Η Σχολική μου Τσάντα
 ## Εκπαιδευτικά παιχνίδια για το Δημοτικό: Μαθηματικά & Γλώσσα (Go + Ebitengine)
 
-### 🎮 [Παίξτε online: mikroi-mathimatikoi.web.app](https://mikroi-mathimatikoi.web.app)
+### 🎮 [Παίξτε online: sxoliki-tsanta.web.app](https://sxoliki-tsanta.web.app)
 Δεν χρειάζεται εγκατάσταση: ανοίγει σε οποιονδήποτε browser, σε υπολογιστή, iPad ή tablet.
 (Η διεύθυνση κρατά προς το παρόν το αρχικό όνομα του παιχνιδιού, «Μικροί Μαθηματικοί».)
 
@@ -138,10 +138,13 @@ GOOS=js GOARCH=wasm go build -o web/game.wasm .
 Το workflow [`.github/workflows/ci-deploy.yml`](.github/workflows/ci-deploy.yml) τρέχει σε κάθε push στο `main` και σε κάθε PR:
 
 - `go vet` + `go test ./...`, και build του `web/game.wasm`
-- **push στο `main`** → deploy στο live site (Firebase Hosting, project `mikroi-mathimatikoi`)
+- **push στο `main`** → deploy στο live site (Firebase Hosting, project `sxoliki-tsanta`), και μετά η παλιά διεύθυνση (project `mikroi-mathimatikoi`) παίρνει τη σελίδα [`redirect/`](redirect/public/index.html)
 - **Pull Request** → preview channel στο Firebase (λήγει σε 7 μέρες), με το link σε σχόλιο στο PR
 
-Χρειάζεται ένα repository secret: `FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI` (JSON key service account με ρόλο *Firebase Hosting Admin*). Ο πιο γρήγορος τρόπος: `firebase init hosting:github`.
+Χρειάζονται δύο repository secrets (JSON key service account με ρόλους *Firebase Hosting Admin* και *API Keys Viewer*): `FIREBASE_SERVICE_ACCOUNT_SXOLIKI_TSANTA` και `FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI`. Ο πιο γρήγορος τρόπος: `firebase init hosting:github`.
+
+### 🚚 Παλιά διεύθυνση και πρόοδος
+Η πρόοδος μένει στο `localStorage`, που ανήκει σε μία μόνο διεύθυνση. Η παλιά `mikroi-mathimatikoi.web.app` σερβίρει πια μόνο μια μικρή σελίδα που βάζει τις αποθηκεύσεις της στο fragment του URL (`#handoff=…`, δεν φτάνει ποτέ σε server) και στέλνει το παιδί στη νέα διεύθυνση. Εκεί το [`web/handoff.js`](web/handoff.js) τις παίρνει πριν φορτώσει το παιχνίδι, μόνο αν έχουν περισσότερη πρόοδο, ώστε ένα παλιό bookmark να μη σβήνει μηδενισμό ή νέο παιχνίδι.
 
 ---
 

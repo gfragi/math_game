@@ -4,9 +4,15 @@
 # - Push to main: deploy the bundle to the live site.
 # - PR from this repo: deploy to a temporary preview channel and comment the URL on the PR.
 #
-# Required repository secret:
-#   FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI  (JSON key of a service account
-#   with the "Firebase Hosting Admin" role on project mikroi-mathimatikoi)
+# The game lives at sxoliki-tsanta.web.app (Firebase project sxoliki-tsanta).
+# The old address mikroi-mathimatikoi.web.app (project mikroi-mathimatikoi)
+# serves only redirect/: a page that hands the child's saved progress to the
+# new address and sends them there (see web/handoff.js).
+#
+# Required repository secrets (JSON keys of service accounts with the
+# "Firebase Hosting Admin" and "API Keys Viewer" roles on each project):
+#   FIREBASE_SERVICE_ACCOUNT_SXOLIKI_TSANTA       project sxoliki-tsanta (game, previews)
+#   FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI  project mikroi-mathimatikoi (redirect page)
 
 name: CI and deploy
 
@@ -28,7 +34,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  FIREBASE_PROJECT_ID: mikroi-mathimatikoi
+  FIREBASE_PROJECT_ID: sxoliki-tsanta
+  OLD_FIREBASE_PROJECT_ID: mikroi-mathimatikoi
 
 jobs:
   build:
@@ -69,7 +76,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://mikroi-mathimatikoi.web.app
+      url: https://sxoliki-tsanta.web.app
     steps:
       - uses: actions/checkout@v7
 
@@ -80,8 +87,28 @@ jobs:
 
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SXOLIKI_TSANTA }}
           projectId: ${{ env.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+  # Only after the game is live at the new address: the old address then
+  # turns into the hand-off page, so it never sends a child to an empty site.
+  deploy-old-redirect:
+    name: Point the old address to the new one
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy-live
+    runs-on: ubuntu-latest
+    environment:
+      name: production-old-address
+      url: https://mikroi-mathimatikoi.web.app
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI }}
+          projectId: ${{ env.OLD_FIREBASE_PROJECT_ID }}
+          entryPoint: ./redirect
           channelId: live
 
   deploy-preview:
@@ -105,6 +132,6 @@ jobs:
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MIKROI_MATHIMATIKOI }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SXOLIKI_TSANTA }}
           projectId: ${{ env.FIREBASE_PROJECT_ID }}
           expires: 7d
