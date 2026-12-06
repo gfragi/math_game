@@ -1,4 +1,4 @@
-# 🌟 Μικροί Μαθητές
+# 🌟 Η Σχολική μου Τσάντα
 ## Εκπαιδευτικά παιχνίδια για το Δημοτικό: Μαθηματικά & Γλώσσα (Go + Ebitengine)
 
 ### 🎮 [Παίξτε online: mikroi-mathimatikoi.web.app](https://mikroi-mathimatikoi.web.app)

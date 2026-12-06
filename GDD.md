@@ -1,8 +1,8 @@
 # Game Design Document (GDD)
-# «Μικροί Μαθητές» · Μαθηματικά: «Οι Αριθμοί ως το 10»
-## (Little Learners · Maths: Numbers up to 10)
+# «Η Σχολική μου Τσάντα» · Μαθηματικά: «Οι Αριθμοί ως το 10»
+## (My School Bag · Maths: Numbers up to 10)
 
-> **Game Title**: «Μικροί Μαθητές», μάθημα Μαθηματικά: «Οι Αριθμοί ως το 10» (αρχικό όνομα: «Μικροί Μαθηματικοί»)  
+> **Game Title**: «Η Σχολική μου Τσάντα», μάθημα Μαθηματικά: «Οι Αριθμοί ως το 10» (αρχικό όνομα: «Μικροί Μαθηματικοί»)  
 > **Target 2D Genre**: Educational Puzzle & Mini-Quest Series (Εκπαιδευτικό Παιχνίδι Σπαζοκεφαλιάς & Αριθμών)  
 > **Pedagogical Basis**: 1st Grade Primary School Math Curriculum (Μαθηματικά Α' Δημοτικού - 1η Περίοδος)  
 > **Input & Interaction**: Direct Child-Friendly **0-10 Number Bar** (No multiple-choice guessing) + Mouse/Touch/Keyboard  

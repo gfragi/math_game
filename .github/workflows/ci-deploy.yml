@@ -1,4 +1,4 @@
-# CI + Firebase Hosting deploy for «Μικροί Μαθητές» (formerly «Μικροί Μαθηματικοί»).
+# CI + Firebase Hosting deploy for «Η Σχολική μου Τσάντα» (formerly «Μικροί Μαθηματικοί»).
 #
 # - Every push to main and every PR: go vet + go test, then build the WASM bundle.
 # - Push to main: deploy the bundle to the live site.

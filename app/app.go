@@ -21,7 +21,7 @@ import (
 // Change it here (and in web/index.html, play_web.sh, README.md) to rename
 // the app. Saves do not depend on it: save keys stay
 // mikroi_mathimatikoi_save and glossa_save so progress survives a rename.
-const Name = "Μικροί Μαθητές"
+const Name = "Η Σχολική μου Τσάντα"
 
 type subject struct {
 	title, sample string
