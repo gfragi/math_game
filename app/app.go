@@ -18,9 +18,10 @@ import (
 )
 
 // Name is the app's display name: window title and picker heading.
-// Change it here (and in web/index.html) to rename the app; saves do not
-// depend on it.
-const Name = "Μικροί Μαθηματικοί"
+// Change it here (and in web/index.html, play_web.sh, README.md) to rename
+// the app. Saves do not depend on it: save keys stay
+// mikroi_mathimatikoi_save and glossa_save so progress survives a rename.
+const Name = "Μικροί Μαθητές"
 
 type subject struct {
 	title, sample string
