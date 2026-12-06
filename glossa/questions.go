@@ -155,9 +155,62 @@ func Syllables(word string) string {
 }
 
 // Generator builds rounds without repeating a word inside a round.
+//
+// Focus picks what a round practises. With FocusNewest (the zero value)
+// words with the class's newest sound come first. With FocusRange, a
+// station of the train: about FocusShare of the questions use a step from
+// FocusFirst..FocusLast, the rest are review. With FocusAll every known
+// word is equally likely.
 type Generator struct {
-	Rand    *rand.Rand
-	Reached int // index into Steps
+	Rand       *rand.Rand
+	Reached    int // index into Steps
+	Focus      FocusMode
+	FocusFirst int
+	FocusLast  int
+}
+
+// FocusMode: see Generator.
+type FocusMode int
+
+const (
+	FocusNewest FocusMode = iota
+	FocusRange
+	FocusAll
+)
+
+// FocusShare is how many questions of a round use the station's letters
+// when Focus is FocusRange; the rest of the round is review.
+const FocusShare = 3
+
+// inFocus reports whether step i is one the round should practise.
+func (g *Generator) inFocus(i int) bool {
+	return i >= g.FocusFirst && i <= g.FocusLast && i <= g.Reached
+}
+
+// focusLetters are the single letters of the focus range the class knows.
+func (g *Generator) focusLetters() []string {
+	var out []string
+	for i := g.FocusFirst; i <= g.FocusLast && i <= g.Reached && i < len(Steps); i++ {
+		if len([]rune(Steps[i])) == 1 {
+			out = append(out, Steps[i])
+		}
+	}
+	return out
+}
+
+// target is the letter a find-letter or missing-letter question leans on.
+func (g *Generator) target() string {
+	switch g.Focus {
+	case FocusRange:
+		if ls := g.focusLetters(); len(ls) > 0 {
+			return ls[g.Rand.Intn(len(ls))]
+		}
+	case FocusAll:
+		if ks := Keys(g.Reached); len(ks) > 0 {
+			return ks[g.Rand.Intn(len(ks))]
+		}
+	}
+	return g.newest()
 }
 
 func (g *Generator) newest() string {
@@ -180,8 +233,17 @@ func (g *Generator) candidates(ok func(Word) bool) []Word {
 		}
 		has := false
 		for _, gr := range Graphemes(w.Text) {
-			if gr == newestStep {
+			switch g.Focus {
+			case FocusRange:
+				if g.inFocus(StepIndex(gr)) {
+					has = true
+				}
+			case FocusAll:
 				has = true
+			default:
+				if gr == newestStep {
+					has = true
+				}
 			}
 		}
 		if has {
@@ -192,6 +254,15 @@ func (g *Generator) candidates(ok func(Word) bool) []Word {
 	}
 	g.Rand.Shuffle(len(fresh), func(i, j int) { fresh[i], fresh[j] = fresh[j], fresh[i] })
 	g.Rand.Shuffle(len(older), func(i, j int) { older[i], older[j] = older[j], older[i] })
+	if g.Focus == FocusRange && len(fresh) > FocusShare && len(older) > 0 {
+		// Station words first, then review, then the rest: a round takes
+		// the first QuestionsPerRound.
+		review := min(QuestionsPerRound-FocusShare, len(older))
+		out := append([]Word(nil), fresh[:FocusShare]...)
+		out = append(out, older[:review]...)
+		out = append(out, fresh[FocusShare:]...)
+		return append(out, older[review:]...)
+	}
 	return append(fresh, older...)
 }
 
@@ -264,13 +335,14 @@ func (g *Generator) wordQuestion(level Level, w Word) Question {
 		blank(len(ls) - 1)
 	case LevelMissingLetter:
 		d := inDigraph(w.Text)
+		lean := g.target()
 		var pick, preferred []int
 		for i, l := range ls {
 			if d[i] || !unicode.IsLetter([]rune(l)[0]) {
 				continue
 			}
 			pick = append(pick, i)
-			if baseLetter(l) == g.newest() {
+			if baseLetter(l) == lean {
 				preferred = append(preferred, i)
 			}
 		}
@@ -291,7 +363,7 @@ func (g *Generator) wordQuestion(level Level, w Word) Question {
 
 func (g *Generator) findLetter(i int) Question {
 	keys := Keys(g.Reached)
-	target := g.newest()
+	target := g.target()
 	if i%2 == 1 && len(keys) > 1 { // mix in older letters as review
 		target = keys[g.Rand.Intn(len(keys))]
 	}

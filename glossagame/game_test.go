@@ -19,22 +19,25 @@ func newTestGame(t *testing.T) *Game {
 
 func TestUnlockRule(t *testing.T) {
 	s := defaultSave()
-	if !s.levelUnlocked(0) || s.levelUnlocked(1) {
+	if !s.levelUnlocked(0, 0) || s.levelUnlocked(0, 1) {
 		t.Fatal("only level 1 open at start")
 	}
-	s.Best[0] = LevelPassStars - 1
-	if s.levelUnlocked(1) {
+	s.setBest(0, 0, LevelPassStars-1)
+	if s.levelUnlocked(0, 1) {
 		t.Error("3 stars should not open level 2")
 	}
-	s.Best[0] = LevelPassStars
-	if !s.levelUnlocked(1) {
+	s.setBest(0, 0, LevelPassStars)
+	if !s.levelUnlocked(0, 1) {
 		t.Error("4 stars should open level 2")
+	}
+	if s.levelUnlocked(1, 1) {
+		t.Error("levels open per station")
 	}
 }
 
 func TestNormalizeFixesBadReached(t *testing.T) {
-	s := normalize(SaveData{Reached: 999})
-	if s.Reached != defaultSave().Reached || s.Best == nil || s.Letters == nil {
+	s := normalize(SaveData{Reached: 999, Station: 42})
+	if s.Reached != defaultSave().Reached || s.StationBest == nil || s.Letters == nil || s.Recent == nil || s.Station != 0 {
 		t.Errorf("normalize = %+v", s)
 	}
 }
