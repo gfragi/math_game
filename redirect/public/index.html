@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Η Σχολική μου Τσάντα: μετακομίσαμε</title>
+  <link rel="canonical" href="https://sxoliki-tsanta.web.app/">
+  <style>
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #2b3252, #111425); color: #fff; text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    h1 { color: #ffd700; font-size: 26px; }
+    a { color: #ffd700; font-size: 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🎒 Η Σχολική μου Τσάντα μετακόμισε!</h1>
+    <p>Σε πάμε στη νέα διεύθυνση μαζί με όλη την πρόοδο του παιδιού…</p>
+    <p><a id="go" href="https://sxoliki-tsanta.web.app/">sxoliki-tsanta.web.app</a></p>
+  </main>
+  <script>
+    // The game used to live here, so this address's localStorage holds the
+    // child's saves (mikroi_mathimatikoi_save, glossa_save). localStorage
+    // belongs to one address, so the new one can't read it: send it along in
+    // the URL fragment, which browsers never send to a server. The new
+    // address takes it in once (web/handoff.js). Nothing is deleted here, so
+    // the saves stay as a backup.
+    (function () {
+      var target = "https://sxoliki-tsanta.web.app/";
+      var url = target;
+      try {
+        var items = {};
+        var n = 0;
+        for (var i = 0; i < localStorage.length; i++) {
+          var key = localStorage.key(i);
+          items[key] = localStorage.getItem(key);
+          n++;
+        }
+        if (n > 0) {
+          var bytes = new TextEncoder().encode(JSON.stringify({ v: 1, items: items }));
+          var bin = "";
+          for (var j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j]);
+          var b64url = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+          url = target + "#handoff=" + b64url;
+        }
+      } catch (e) {
+        console.warn("could not read saved progress", e);
+      }
+      document.getElementById("go").href = url;
+      location.replace(url);
+    })();
+  </script>
+</body>
+</html>
