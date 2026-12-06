@@ -42,11 +42,16 @@ Needs Go and `ffmpeg`. Each clip is trimmed of silence and loudness-normalised.
 Existing clips are kept unless you pass `-force`.
 
 ```bash
-# Placeholder robot voice (what is committed now)
+# Current voice: Azure neural "el-GR-AthinaNeural" (free F0 tier, ~1,600 characters in all)
+go run ./cmd/voicegen -script lines.csv
+python3 tools/azure_tts.py --lines lines.csv --voice el-GR-AthinaNeural --out azure_athina
+go run ./cmd/voicegen -force -from azure_athina
+
+# Robot placeholder (no account needed)
 go run ./cmd/voicegen -force -tts 'espeak-ng -v el -s 135 -p 55 -w {out} {text}'
 
-# macOS built-in Greek voice
-go run ./cmd/voicegen -force -tts 'say -v Melina -o {out} {text}'
+# macOS "say -v Melina" also works, but Apple's licence allows system voices
+# only for personal, non-commercial use, not on the public site.
 
 # Human recordings: export the script, record one file per row, convert
 go run ./cmd/voicegen -script voice_script.csv
