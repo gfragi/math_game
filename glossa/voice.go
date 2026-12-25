@@ -33,6 +33,8 @@ const (
 	VHintArticle   = "hint_article"
 	VHintSmallWord = "hint_small_word"
 	VHintSentence  = "hint_sentence"
+	VSigma         = "sigma" // + word
+	VHintSigma     = "hint_sigma"
 	VPraise1       = "praise_1"
 	VPraise2       = "praise_2"
 	VPraise3       = "praise_3"
@@ -88,6 +90,8 @@ var voiceFixed = []VoiceLine{
 	{VHintArticle, "Πες και τα τρία μπροστά από τη λέξη: ποιο ακούγεται σωστό;", ""},
 	{VHintSmallWord, "Διάβασε την πρόταση με κάθε λέξη: ποια ταιριάζει;", ""},
 	{VHintSentence, "Η πρώτη λέξη έχει κεφαλαίο, και η τελευταία έχει τελεία!", ""},
+	{VSigma, "Ποιο σίγμα ταιριάζει στη λέξη", "Ακολουθεί η λέξη, ερωτηματικός τόνος."},
+	{VHintSigma, "Το τελικό σίγμα μπαίνει μόνο στο τέλος της λέξης!", ""},
 	{VPraise1, "Μπράβο!", ""},
 	{VPraise2, "Σωστά!", ""},
 	{VPraise3, "Τέλεια!", ""},
@@ -169,6 +173,8 @@ func (q Question) PromptVoice() []string {
 		return []string{VSmallWord}
 	case LevelSentence:
 		return []string{VSentence}
+	case LevelSigma:
+		return []string{VSigma, WordVoice(q.Word)}
 	default:
 		return []string{VSpell, WordVoice(q.Word)}
 	}
@@ -191,6 +197,8 @@ func (q Question) HintVoice() []string {
 		return []string{VHintSmallWord}
 	case LevelSentence:
 		return []string{VHintSentence}
+	case LevelSigma:
+		return []string{VHintSigma}
 	default:
 		return []string{VHintSlow, WordVoice(q.Word)}
 	}

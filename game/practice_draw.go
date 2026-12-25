@@ -251,3 +251,23 @@ func (g *Game) drawPictureStory(screen *ebiten.Image) {
 	eq := fmt.Sprintf("%d  +  %d  =  %s", q.PartA, q.PartB, g.resultLabel())
 	g.renderer.DrawText(screen, eq, ScreenWidth/2, 455, "title", g.theme.PrimaryColor, text.AlignCenter)
 }
+
+// drawNumberWord shows the word to read. After a mistake it also shows that
+// many things to count.
+func (g *Game) drawNumberWord(screen *ebiten.Image) {
+	q := g.question
+	const x, y, w, h = 400.0, 235.0, 480.0, 260.0
+	drawPanel(screen, x, y, w, h, panelGreen)
+	wordY := y + 95
+	if q.ShowItems {
+		wordY = y + 25
+		for k := 0; k < q.CorrectAnswer; k++ {
+			g.renderer.DrawItem(screen, x+w/2+float64(k%5-2)*62, y+140+float64(k/5)*66, 22, g.theme, 0, false)
+		}
+	}
+	label := q.Word
+	if g.answered() {
+		label = fmt.Sprintf("%s = %d", q.Word, q.CorrectAnswer)
+	}
+	g.renderer.DrawText(screen, label, x+w/2, wordY, "huge", panelInk, text.AlignCenter)
+}

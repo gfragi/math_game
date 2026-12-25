@@ -521,10 +521,18 @@ func (r *Renderer) DrawMascot(screen *ebiten.Image, themeID ThemeID, x, y float6
 	}
 }
 
-// DrawStarMeter displays 5 quality stars (Gold, Silver, or Gray)
+// DrawStarMeter displays one star per question (gold, silver or gray).
+//
+// A round of more than 5 questions packs its stars closer and ends at the
+// same place, so it grows to the left.
 func (r *Renderer) DrawStarMeter(screen *ebiten.Image, startX, startY float64, grades []int) {
+	step := 46.0
+	if n := float64(len(grades)); n > 5 {
+		step = 35
+		startX += 4*46 - (n-1)*step
+	}
 	for i := 0; i < len(grades); i++ {
-		x := startX + float64(i)*46.0
+		x := startX + float64(i)*step
 		y := startY
 
 		switch grades[i] {

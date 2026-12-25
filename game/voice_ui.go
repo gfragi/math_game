@@ -83,9 +83,13 @@ func (g *Game) roundEndVoice() []string {
 		keys = append(keys, voice.WinNewWorld)
 	case g.justUnlockedLevel:
 		keys = append(keys, voice.WinNewLevel)
-	case g.totalGoldStars == RoundsPerGame:
-		keys = append(keys, voice.WinPerfect)
-	case g.totalGoldStars >= 3:
+	case g.totalGoldStars == roundLength(g.mode):
+		if roundLength(g.mode) == ReviewQuestions {
+			keys = append(keys, voice.WinPerfect10)
+		} else {
+			keys = append(keys, voice.WinPerfect)
+		}
+	case savedStars(g.totalGoldStars, roundLength(g.mode)) >= 3:
 		keys = append(keys, voice.WinGood)
 	default:
 		keys = append(keys, voice.WinTry)

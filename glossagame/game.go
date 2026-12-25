@@ -458,6 +458,9 @@ func (g *Game) updatePlaying(x, y float64, clicked bool) {
 	// Typed letters work too, for a keyboard with a Greek layout.
 	for _, r := range ebiten.AppendInputChars(nil) {
 		k := glossa.Key(string(r))
+		if g.q.Level == glossa.LevelSigma {
+			k = string(r) // Key would turn ς into σ
+		}
 		for _, key := range g.q.Keys {
 			if key == k {
 				g.press(k)

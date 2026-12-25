@@ -1,7 +1,6 @@
 package game
 
 import (
-	"math/rand"
 	"slices"
 
 	"school_games/engine"
@@ -107,55 +106,6 @@ func (g *Game) afterRound() (GameMode, nextAction) {
 		return 0, nextLocked
 	}
 	return 0, nextWorlds // it opens with diamonds, which the world list shows
-}
-
-// ---------- Review worlds ----------
-
-// reviewFocus is how many of a review round's questions come from the unit
-// the world leans on; the rest come from anything else already learned.
-const reviewFocus = 3
-
-// learnedLevels are the lesson levels the child has passed. A review never
-// asks for an exercise the child has not learned yet.
-func (s SaveData) learnedLevels() []GameMode {
-	var out []GameMode
-	for m := GameMode(0); m < NumModes; m++ {
-		if engine.TestMode || s.LevelHighScores[int(m)] >= LevelPassStars {
-			out = append(out, m)
-		}
-	}
-	if len(out) == 0 {
-		out = []GameMode{ModeCount} // diamonds from replays, but nothing passed yet
-	}
-	return out
-}
-
-// reviewPlan picks the exercise behind each question of a review round.
-func reviewPlan(focus UnitID, learned []GameMode) []GameMode {
-	var main, rest []GameMode
-	for _, i := range rand.Perm(len(learned)) {
-		if m := learned[i]; unitOf(m) == focus {
-			main = append(main, m)
-		} else {
-			rest = append(rest, m)
-		}
-	}
-	if len(main) == 0 {
-		main = rest
-	}
-	if len(rest) == 0 {
-		rest = main
-	}
-	var plan []GameMode
-	for i := 0; i < RoundsPerGame; i++ {
-		if i < reviewFocus {
-			plan = append(plan, main[i%len(main)])
-		} else {
-			plan = append(plan, rest[(i-reviewFocus)%len(rest)])
-		}
-	}
-	rand.Shuffle(len(plan), func(i, j int) { plan[i], plan[j] = plan[j], plan[i] })
-	return plan
 }
 
 // ---------- Saves from before each world had its own unit ----------

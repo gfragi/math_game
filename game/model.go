@@ -52,6 +52,10 @@ const (
 	ModeReviewUnicorn GameMode = 300
 
 	numReviews = 3
+
+	// ModeNumberWord (read «εφτά», tap 7) is asked only in reviews, so it
+	// has no level and no stars of its own.
+	ModeNumberWord GameMode = 400
 )
 
 type GameState int
@@ -94,6 +98,8 @@ type Question struct {
 	Items           []CountItem
 	Attempts        int
 	DisabledNumbers map[int]bool
+
+	Word string // number words: the word to read
 
 	// Unit 3 (practice.go)
 	ShowItems    bool   // symbols: show the objects under the numbers
