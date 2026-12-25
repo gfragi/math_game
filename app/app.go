@@ -36,6 +36,7 @@ type App struct {
 	audio    *engine.AudioManager
 	subjects []subject
 	current  ebiten.Game // nil = picker
+	about    bool        // the «Σχετικά» screen, over the picker
 }
 
 func New() (*App, error) {
@@ -81,7 +82,16 @@ func (a *App) Update() error {
 		tx, ty := ebiten.TouchPosition(ids[0])
 		x, y, clicked = float64(tx), float64(ty), true
 	}
+	if a.about {
+		a.updateAbout(x, y, clicked)
+		return nil
+	}
 	if !clicked {
+		return nil
+	}
+	if aboutButton.Contains(x, y) {
+		a.audio.PlayClick()
+		a.about = true
 		return nil
 	}
 	for i, s := range a.subjects {
@@ -117,6 +127,10 @@ func (a *App) drawScreen(screen *ebiten.Image) {
 		a.current.Draw(screen)
 		return
 	}
+	if a.about {
+		a.drawAbout(screen)
+		return
+	}
 	screen.Fill(color.RGBA{250, 247, 240, 255})
 	navy := color.RGBA{30, 70, 150, 255}
 	w := float64(engine.ScreenWidth)
@@ -136,6 +150,7 @@ func (a *App) drawScreen(screen *ebiten.Image) {
 		a.r.DrawText(screen, s.title, b.X+b.W/2, b.Y+205, "title", th.PrimaryColor, text.AlignCenter)
 		a.r.DrawText(screen, s.sample, b.X+b.W/2, b.Y+262, "large", th.AccentColor, text.AlignCenter)
 	}
+	a.drawAboutButton(screen)
 }
 
 func (a *App) Layout(int, int) (int, int) { return engine.ScreenWidth, engine.ScreenHeight }
