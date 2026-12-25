@@ -70,6 +70,8 @@ type Question struct {
 	// accented letter, as a number. LevelSigma keeps σ and ς apart in Answer
 	// and Keys.
 	Full []string
+
+	Xmas bool // a job of the Christmas round (xmas.go), with its own prompts
 }
 
 // Steps lists the letters and sounds the question practises.
@@ -90,6 +92,9 @@ func (l Level) HasPicture() bool {
 
 // Prompt is the instruction line for the question.
 func (q Question) Prompt() string {
+	if q.Xmas {
+		return q.xmasPrompt()
+	}
 	switch q.Level {
 	case LevelFindLetter:
 		return "Πάτα όλα τα " + strings.ToUpper(q.Target) + " και " + q.Target + "!"

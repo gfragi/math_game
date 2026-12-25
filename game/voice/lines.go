@@ -329,6 +329,7 @@ func All() []Line {
 			Line{Mascot(theme), w[2], "Όνομα ήρωα, χαρούμενα."})
 	}
 	out = append(out, fixed...)
+	out = append(out, xmasLines...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
 }

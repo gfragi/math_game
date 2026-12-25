@@ -20,6 +20,7 @@ import (
 
 	"school_games/engine"
 	"school_games/glossa"
+	"school_games/xmasart"
 )
 
 type state int
@@ -29,8 +30,9 @@ const (
 	stateLevels                // a station's levels
 	statePlaying
 	stateDone
-	stateSteps // grown-ups: where the class has reached
-	stateHelp  // «Πώς παίζουμε;» card over the screen in prevState
+	stateSteps     // grown-ups: where the class has reached
+	stateXmasStory // the Christmas story, before its round
+	stateHelp      // «Πώς παίζουμε;» card over the screen in prevState
 )
 
 // HoldFrames is how long a grown-up holds the «Φτάσαμε στο» button (2 s).
@@ -67,6 +69,7 @@ type Game struct {
 	st    state
 	prev  state // screen under the help card
 
+	xmas     bool // the Christmas round (xmas.go) is on
 	station  int
 	level    glossa.Level
 	qs       []glossa.Question
@@ -123,6 +126,9 @@ func (g *Game) Show() {
 
 // theme is the colours of the station the child is in.
 func (g *Game) theme() *engine.Theme {
+	if g.xmas {
+		return &xmasart.Theme
+	}
 	return &Stations[g.station].Theme
 }
 
@@ -184,7 +190,7 @@ func (g *Game) grade() {
 	}
 	g.recordDigraphs()
 	g.audio.PlayCorrect()
-	g.voice.Say([]string{glossa.VPraise1, glossa.VPraise2, glossa.VPraise3}[rand.Intn(3)])
+	g.voice.Say(g.praise())
 	g.confetti(engine.ScreenWidth/2, 300, 40)
 	g.successTimer = 50
 	g.save.store()
@@ -240,6 +246,10 @@ func (g *Game) finishRound() {
 		if s > 0 {
 			stars++
 		}
+	}
+	if g.xmas {
+		g.finishXmas(stars)
+		return
 	}
 	g.settleRound(stars, g.roundStartWagons)
 	g.st = stateDone
@@ -332,7 +342,13 @@ func (g *Game) Update() error {
 		g.updateLevels(x, y, clicked)
 	case statePlaying:
 		g.updatePlaying(x, y, clicked)
+	case stateXmasStory:
+		g.updateXmasStory(x, y, clicked)
 	case stateDone:
+		if g.xmas {
+			g.updateXmasDone(x, y, clicked)
+			return nil
+		}
 		g.updateDone(x, y, clicked)
 	case stateSteps:
 		g.updateSteps(x, y, clicked)
@@ -358,6 +374,11 @@ func (g *Game) updateStations(x, y float64, clicked bool) {
 		g.voice.Stop()
 		g.audio.PlayClick()
 		g.OnExit()
+		return
+	}
+	if xmasart.Open() && xmasButton().Contains(x, y) {
+		g.audio.PlayClick()
+		g.openXmas()
 		return
 	}
 	for i := range Stations {
@@ -424,6 +445,10 @@ func (g *Game) updateSteps(x, y float64, clicked bool) {
 func (g *Game) updatePlaying(x, y float64, clicked bool) {
 	if clicked && levelsButton().Contains(x, y) {
 		g.audio.PlayClick()
+		if g.xmas {
+			g.leaveXmas()
+			return
+		}
 		g.st = stateLevels
 		g.voice.Say(glossa.VMenu)
 		return
@@ -622,7 +647,7 @@ func (g *Game) picture(w glossa.Word) *ebiten.Image {
 	if img, ok := g.pictures[w.Picture]; ok {
 		return img
 	}
-	var img *ebiten.Image
+	img := xmasPicture(w)
 	if b, err := glossa.PicturePNG(w); err == nil {
 		if decoded, _, err := image.Decode(bytes.NewReader(b)); err == nil {
 			img = ebiten.NewImageFromImage(decoded)
@@ -684,7 +709,7 @@ func (g *Game) toggleVoice() {
 // The parent view in the math game calls it through the app.
 func (g *Game) ResetProgress() {
 	g.save = resetSave(g.save)
-	g.level, g.station = 0, 0
+	g.level, g.station, g.xmas = 0, 0, false
 	g.justUnlocked = false
 	g.st = stateStations
 	g.save.store()

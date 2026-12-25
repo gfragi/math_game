@@ -21,6 +21,11 @@ type SaveData struct {
 	// worlds that stay open from before the rules changed (see worlds.go).
 	WorldRules int      `json:"world_rules,omitempty"`
 	OpenWorlds []string `json:"open_worlds,omitempty"`
+
+	// The Christmas round: best stars out of 5, and the texts of the last
+	// round, so the next one can use others (xmas.go).
+	XmasBest int   `json:"xmas_best,omitempty"`
+	XmasSeen []int `json:"xmas_seen,omitempty"`
 }
 
 func DefaultSaveData() SaveData {
