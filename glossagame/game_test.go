@@ -118,3 +118,50 @@ func TestVoiceClips(t *testing.T) {
 		t.Fatalf("done_retry clip says %d stars, LevelPassStars is %d", glossa.VoicePassStars, LevelPassStars)
 	}
 }
+
+// The later levels can be solved from start to finish, and do not touch the
+// letter statistics that earn wagons.
+func TestLaterLevelsCanBeSolved(t *testing.T) {
+	g := newTestGame(t)
+	g.gen.Reached = len(glossa.Steps) - 1
+	for lv := glossa.LevelAccent; lv < glossa.NumLevels; lv++ {
+		g.qs = g.gen.Round(lv)
+		g.grades = make([]int, len(g.qs))
+		for g.qi = range g.qs {
+			g.loadQuestion()
+			answer := append([]string(nil), g.q.Answer...)
+			for i, k := range answer {
+				want := rightKey
+				if i == len(answer)-1 {
+					want = wordDone
+				}
+				if r := g.answer(k); r != want {
+					t.Fatalf("level %d: key %q gave %v, want %v", lv, k, r, want)
+				}
+				if lv == glossa.LevelSentence && g.answer(k) != ignored {
+					t.Fatalf("a word already in the sentence must not count again")
+				}
+			}
+			for i, s := range g.q.Shown {
+				if s != g.orig[i] {
+					t.Errorf("level %d: slot %d shows %q, want %q", lv, i, s, g.orig[i])
+				}
+			}
+		}
+	}
+	if len(g.save.Letters) != 0 || g.attempts != 0 {
+		t.Errorf("letters %v attempts %d", g.save.Letters, g.attempts)
+	}
+}
+
+// Cards and tiles must not overlap or leave the screen.
+func TestNewLayoutsFit(t *testing.T) {
+	last := levelCard(int(glossa.NumLevels) - 1)
+	if last.Y+last.H > 545 { // the train's engine starts at 552
+		t.Errorf("level cards end at %v, over the train", last.Y+last.H)
+	}
+	a, b := wordKey(0, 6), wordKey(5, 6)
+	if a.X < 0 || b.X+b.W > sw {
+		t.Errorf("six word tiles span %v to %v", a.X, b.X+b.W)
+	}
+}

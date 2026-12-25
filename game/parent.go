@@ -21,8 +21,9 @@ var (
 	parentGateBtn = Button{X: 24, Y: 668, W: 150, H: 40, Label: "Για γονείς"}
 	parentBackBtn = Button{X: 24, Y: 18, W: 130, H: 48, Label: "Πίσω"}
 	parentTabBtns = []Button{
-		{X: 1000, Y: 18, W: 124, H: 44, Label: "Ενότητα 1", Tag: int(UnitNumbers10)},
-		{X: 1132, Y: 18, W: 124, H: 44, Label: "Ενότητα 2", Tag: int(UnitOperations10)},
+		{X: 890, Y: 18, W: 118, H: 44, Label: "Ενότητα 1", Tag: int(UnitNumbers10)},
+		{X: 1014, Y: 18, W: 118, H: 44, Label: "Ενότητα 2", Tag: int(UnitOperations10)},
+		{X: 1138, Y: 18, W: 118, H: 44, Label: "Ενότητα 3", Tag: int(UnitPractice10)},
 	}
 
 	inkColor   = color.RGBA{40, 45, 70, 255}
@@ -113,8 +114,11 @@ func (g *Game) updateParent(mx, my float64, clicked bool) {
 
 // parentKinds is the fact kinds shown on the open unit's page.
 func (g *Game) parentKinds() []string {
-	if g.parentUnit == UnitOperations10 {
+	switch g.parentUnit {
+	case UnitOperations10:
 		return Unit2Kinds
+	case UnitPractice10:
+		return Unit3Kinds
 	}
 	return Unit1Kinds
 }
@@ -163,6 +167,8 @@ func (g *Game) drawParent(screen *ebiten.Image) {
 		g.drawParentEmpty(screen)
 	case g.parentUnit == UnitOperations10:
 		g.drawOperationsPage(screen)
+	case g.parentUnit == UnitPractice10:
+		g.drawPracticePage(screen)
 	default:
 		g.drawBondGrid(screen, 40, 112)
 		g.drawRightColumn(screen, 800, 112)
@@ -283,7 +289,11 @@ func (g *Game) drawWeakFact(screen *ebiten.Image, x, y float64, wk Weak) {
 	g.renderer.DrawText(screen, wk.Label, x+22, y, "small", inkColor, text.AlignStart)
 	detail := fmt.Sprintf("σωστό με την 1η: %d από %d", wk.Tally.RecentGold, wk.Tally.RecentSeen)
 	if n, ok := wk.Tally.TopWrongAnswer(); ok {
-		detail += fmt.Sprintf(" · συχνά απαντά %d", n)
+		wrong := fmt.Sprintf("%d", n)
+		if keyIsKind(wk.Key, []string{"sym"}) {
+			wrong = symbolText[n]
+		}
+		detail += " · συχνά απαντά " + wrong
 	}
 	g.renderer.DrawText(screen, detail, x+22, y+20, "small", mutedColor, text.AlignStart)
 }
@@ -321,6 +331,42 @@ func (g *Game) drawOperationsPage(screen *ebiten.Image) {
 	}
 	for i, wk := range weak {
 		g.drawWeakFact(screen, 40+float64(i)*400, py+40, wk)
+	}
+}
+
+// drawPracticePage is unit 3: symbols and neighbours. Its other levels repeat
+// number bonds and additions, so they show on the pages of units 1 and 2.
+func (g *Game) drawPracticePage(screen *ebiten.Image) {
+	s := g.saveData
+	const x, cellW, cellH, gap = 40.0, 100.0, 40.0, 8.0
+
+	g.renderer.DrawText(screen, "Σύμβολα <, =, >", x, 120, "medium", navyColor, text.AlignStart)
+	g.renderer.DrawText(screen, "Επίπεδο 1", x+190, 124, "small", mutedColor, text.AlignStart)
+	for i, label := range []string{"Μικρότερο <", "Ίσο =", "Μεγαλύτερο >"} {
+		g.drawCell(screen, x+float64(i)*(200+gap), 160, 200, cellH, label, s.SymbolTally(i))
+	}
+
+	g.renderer.DrawText(screen, "Γείτονες", x, 240, "medium", navyColor, text.AlignStart)
+	g.renderer.DrawText(screen, "Επίπεδο 2", x+110, 244, "small", mutedColor, text.AlignStart)
+	for row, dir := range []string{"before", "after"} {
+		y := 280 + float64(row)*(cellH+gap)
+		g.renderer.DrawText(screen, []string{"Πριν από το", "Μετά από το"}[row], x, y+cellH/2-10, "small", inkColor, text.AlignStart)
+		for n := 1; n <= 9; n++ {
+			g.drawCell(screen, x+115+float64(n-1)*(cellW+gap), y, cellW, cellH, fmt.Sprintf("%d", n), s.NeighbourTally(dir, n))
+		}
+	}
+
+	g.renderer.DrawText(screen, "Το μανιτάρι (επίπεδο 3) μετράει στα ζευγαράκια της Ενότητας 1. Η κάθετη πρόσθεση και τα", x, 400, "small", mutedColor, text.AlignStart)
+	g.renderer.DrawText(screen, "προβλήματα (επίπεδα 4 και 5) μετράνε στην πρόσθεση της Ενότητας 2.", x, 422, "small", mutedColor, text.AlignStart)
+
+	g.renderer.DrawText(screen, "Να εξασκηθεί σε:", x, 480, "medium", navyColor, text.AlignStart)
+	weak := s.WeakestFacts(3, Unit3Kinds...)
+	if len(weak) == 0 {
+		g.drawNoWeakFacts(screen, x, 518)
+		return
+	}
+	for i, wk := range weak {
+		g.drawWeakFact(screen, x+float64(i)*400, 520, wk)
 	}
 }
 

@@ -135,7 +135,7 @@ func TestStationRoundsFocusOnTheUnit(t *testing.T) {
 	for lv := glossa.LevelFirstLetter; lv < glossa.NumLevels; lv++ {
 		in := 0
 		for _, q := range gen.Round(lv) {
-			for _, gr := range glossa.Graphemes(q.Word.Text) {
+			for _, gr := range q.Steps() {
 				if i := glossa.StepIndex(gr); i >= first && i <= last {
 					in++
 					break

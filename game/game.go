@@ -12,6 +12,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"school_games/game/voice"
+
+	"school_games/engine"
 )
 
 const (
@@ -50,6 +52,13 @@ var Units = []Unit{
 		{ModeFamilies, "3. Οικογένειες πράξεων", "Η αφαίρεση είναι το αντίστροφο της πρόσθεσης"},
 		{ModeStory, "4. Προβληματάκια", "Μικρές ιστορίες με τους ήρωες των κόσμων"},
 		{ModeMixed, "5. Μικτές πράξεις (+ και -)", "Γρήγοροι υπολογισμοί πρόσθεσης & αφαίρεσης"},
+	}},
+	{UnitPractice10, "Εξάσκηση ως το 10", []Level{
+		{ModeSymbols, "1. Βάλε το σύμβολο", "Μικρότερο <, ίσο = ή μεγαλύτερο >"},
+		{ModeNeighbours, "2. Οι γείτονες των αριθμών", "Ποιος αριθμός είναι πριν και ποιος μετά;"},
+		{ModeMushroom, "3. Το μανιτάρι των αριθμών", "Όλα τα ζευγαράκια του 6, 7, 8, 9 και 10"},
+		{ModeColumn, "4. Κάθετη πρόσθεση", "Ο ένας αριθμός κάτω από τον άλλο"},
+		{ModePictureStory, "5. Προβλήματα με εικόνες", "Διαβάζουμε, μετράμε και βρίσκουμε πόσα είναι όλα μαζί"},
 	}},
 }
 
@@ -219,7 +228,7 @@ func (g *Game) isThemeUnlocked(th *Theme) bool {
 	if th.ID == ThemeBakery && g.saveData.BakeryUnlocked {
 		return true // older saves stored the Bakery unlock separately
 	}
-	return g.saveData.Diamonds >= th.RequiredDiamonds
+	return engine.TestMode || g.saveData.Diamonds >= th.RequiredDiamonds
 }
 
 // isLevelUnlocked: Level 1 is always open; a later level opens once the
@@ -231,7 +240,7 @@ func (g *Game) isLevelUnlocked(m GameMode) bool {
 	if m >= NumModes {
 		return false
 	}
-	return g.saveData.LevelHighScores[int(m-1)] >= LevelPassStars || g.saveData.LevelHighScores[int(m)] > 0
+	return engine.TestMode || g.saveData.LevelHighScores[int(m-1)] >= LevelPassStars || g.saveData.LevelHighScores[int(m)] > 0
 }
 
 func (g *Game) StartRound(mode GameMode) {
@@ -503,7 +512,7 @@ func (g *Game) updatePlaying(mx, my float64, clicked bool) {
 		}
 	}
 
-	for k := 0; k <= 9; k++ {
+	for k := 0; k <= 9 && g.question.Mode != ModeSymbols; k++ {
 		key := ebiten.Key(int(ebiten.Key0) + k)
 		if inpututil.IsKeyJustPressed(key) {
 			g.handleNumberInput(k, k)
@@ -511,7 +520,7 @@ func (g *Game) updatePlaying(mx, my float64, clicked bool) {
 		}
 	}
 
-	for i, btn := range g.numberButtons {
+	for i, btn := range answerButtons(g.question.Mode, g.numberButtons) {
 		if btn.Contains(mx, my) && clicked {
 			g.handleNumberInput(btn.Tag, i)
 			return
@@ -525,8 +534,15 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 	}
 
 	if val == g.question.CorrectAnswer {
-		g.saveData.RecordAnswered(g.question)
+		g.saveData.RecordAnswered(g.question.stepFact())
 		SaveGame(g.saveData) // keep the parent view's data even if the round is left unfinished
+		if g.question.hasMoreSteps() {
+			g.audio.PlayCount(g.question.Step + 1)
+			g.question.setStep(g.question.Step + 1)
+			g.wobbleTimer = 0
+			g.voice.Say(g.question.PromptVoice...)
+			return
+		}
 		g.audio.PlayCorrect()
 		if g.question.Attempts == 0 {
 			g.starGrades[g.currentRound] = 2
@@ -545,6 +561,7 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 		g.saveData.RecordWrong(g.question, val)
 		g.audio.PlayWrong()
 		g.question.Attempts++
+		g.question.StepAttempts++
 		g.question.DisabledNumbers[val] = true
 		g.wobbleBtnIdx = btnIdx
 		g.wobbleTimer = 25
@@ -578,6 +595,8 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 				g.question.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε μόνο όσα δεν έχουν κόκκινο Χ!", val)
 				g.question.SubVoice = []string{voice.No, voice.N(val), voice.HintSub}
 			}
+		default:
+			g.question.setPracticeHint(val, g.theme)
 		}
 		g.voice.Say(g.question.SubVoice...) // only the new hint; the prompt is unchanged
 	}
@@ -1003,10 +1022,18 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 		g.renderer.DrawText(screen, eq, ScreenWidth/2, 455, "title", g.theme.PrimaryColor, text.AlignCenter)
 	}
 
-	g.renderer.DrawText(screen, "Διάλεξε τον σωστό αριθμό:", ScreenWidth/2, 538, "medium", g.theme.TextColor, text.AlignCenter)
+	if unitOf(g.question.Mode) == UnitPractice10 {
+		g.drawPracticeQuestion(screen)
+	}
+
+	ask := "Διάλεξε τον σωστό αριθμό:"
+	if g.question.Mode == ModeSymbols {
+		ask = "Διάλεξε το σωστό σύμβολο:"
+	}
+	g.renderer.DrawText(screen, ask, ScreenWidth/2, 538, "medium", g.theme.TextColor, text.AlignCenter)
 
 	mx, my := ebiten.CursorPosition()
-	for i, btn := range g.numberButtons {
+	for i, btn := range answerButtons(g.question.Mode, g.numberButtons) {
 		disabled := g.question.DisabledNumbers[btn.Tag]
 		hover := btn.Contains(float64(mx), float64(my)) && !disabled
 

@@ -22,6 +22,12 @@ import (
 //   cmp:less:A:B   which is smaller, A or B (A < B)
 //   add:A:B        A + B (unit 2: addition, stories, mixed)
 //   sub:M:S        M - S (unit 2: subtraction, fact families, stories, mixed)
+//   sym:A:B        the symbol between A and B; wrong answers are Symbol* codes
+//   before:N       the number just before N
+//   after:N        the number just after N
+//
+// The other Unit 3 levels practise known facts, so they add to those: the
+// mushroom records bond:T:A, column addition and picture stories add:A:B.
 
 // RecentWindow is how many of the latest answers to a fact decide its colour,
 // so a fact the child has since learned stops showing as a problem.
@@ -47,7 +53,7 @@ func FactKey(q Question) string {
 	switch q.Mode {
 	case ModeCount:
 		return fmt.Sprintf("count:%d", q.CorrectAnswer)
-	case ModeBondsSmall, ModeBondsAll:
+	case ModeBondsSmall, ModeBondsAll, ModeMushroom:
 		return fmt.Sprintf("bond:%d:%d", q.TargetTotal, q.PartA)
 	case ModeFillTen:
 		return fmt.Sprintf("ten:%d", q.PartA)
@@ -61,10 +67,17 @@ func FactKey(q Question) string {
 			dir = "more"
 		}
 		return fmt.Sprintf("cmp:%s:%d:%d", dir, a, b)
+	case ModeSymbols:
+		return fmt.Sprintf("sym:%d:%d", q.CompareA, q.CompareB)
+	case ModeNeighbours:
+		if q.Step == 0 {
+			return fmt.Sprintf("before:%d", q.PartA)
+		}
+		return fmt.Sprintf("after:%d", q.PartA)
 	case ModeFamilies:
 		// "If 4 + 3 = 7, how much is 7 - 3?": TargetTotal is the 7
 		return fmt.Sprintf("sub:%d:%d", q.TargetTotal, q.PartB)
-	case ModeAdd, ModeSub, ModeStory, ModeMixed:
+	case ModeAdd, ModeSub, ModeStory, ModeMixed, ModeColumn, ModePictureStory:
 		switch q.OpSymbol {
 		case "+":
 			return fmt.Sprintf("add:%d:%d", q.PartA, q.PartB)
@@ -264,7 +277,27 @@ func (s SaveData) CompareTally(dir string, maxGap int) Tally {
 var (
 	Unit1Kinds = []string{"count", "bond", "ten", "cmp"}
 	Unit2Kinds = []string{"add", "sub"}
+	Unit3Kinds = []string{"sym", "before", "after"}
 )
+
+// SymbolTally sums the comparisons whose right symbol is sym.
+func (s SaveData) SymbolTally(sym int) Tally {
+	var t Tally
+	for key, f := range s.Facts {
+		var a, b int
+		if n, _ := fmt.Sscanf(key, "sym:%d:%d", &a, &b); n == 2 && symbolFor(a, b) == sym {
+			t.add(f)
+		}
+	}
+	return t
+}
+
+// NeighbourTally is one neighbour question; dir is "before" or "after".
+func (s SaveData) NeighbourTally(dir string, n int) Tally {
+	var t Tally
+	t.add(s.Facts[fmt.Sprintf("%s:%d", dir, n)])
+	return t
+}
 
 func keyIsKind(key string, kinds []string) bool {
 	if len(kinds) == 0 {
@@ -352,6 +385,12 @@ func FactLabel(key string) string {
 			word = "μεγαλύτερος"
 		}
 		return fmt.Sprintf("Ποιος είναι %s: %d ή %d;", word, num(2), num(3))
+	case "sym":
+		return fmt.Sprintf("Σύμβολο: %d ? %d", num(1), num(2))
+	case "before":
+		return fmt.Sprintf("Ποιος είναι πριν από το %d;", num(1))
+	case "after":
+		return fmt.Sprintf("Ποιος είναι μετά από το %d;", num(1))
 	case "add":
 		return fmt.Sprintf("%d + %d = ?", num(1), num(2))
 	case "sub":

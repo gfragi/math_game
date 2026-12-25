@@ -95,6 +95,24 @@ func (a *App) Update() error {
 }
 
 func (a *App) Draw(screen *ebiten.Image) {
+	a.drawScreen(screen)
+	if engine.TestMode {
+		a.drawTestBadge(screen)
+	}
+}
+
+// drawTestBadge marks engine.TestMode on every screen, so nobody mistakes it
+// for normal play: nothing earned here is kept.
+func (a *App) drawTestBadge(screen *ebiten.Image) {
+	const w, h = 250.0, 22.0
+	x := (float64(engine.ScreenWidth) - w) / 2
+	red := color.RGBA{190, 40, 50, 255}
+	vector.StrokeRect(screen, 2, 2, float32(engine.ScreenWidth)-4, float32(engine.ScreenHeight)-4, 4, red, true)
+	vector.DrawFilledRect(screen, float32(x), 0, float32(w), float32(h), red, true)
+	a.r.DrawText(screen, "ΔΟΚΙΜΗ: δεν αποθηκεύεται", x+w/2, 0, "small", color.RGBA{255, 255, 255, 255}, text.AlignCenter)
+}
+
+func (a *App) drawScreen(screen *ebiten.Image) {
 	if a.current != nil {
 		a.current.Draw(screen)
 		return

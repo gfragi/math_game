@@ -74,7 +74,7 @@ func mascotWord(s Station) (glossa.Word, bool) {
 func (s SaveData) stationOpen(i int) bool {
 	st := Stations[i]
 	if st.Unit < 0 {
-		return s.Tickets >= st.Tickets
+		return engine.TestMode || s.Tickets >= st.Tickets
 	}
 	first, _ := glossa.UnitRange(st.Unit)
 	return s.Reached >= first

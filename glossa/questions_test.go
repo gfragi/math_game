@@ -2,6 +2,8 @@ package glossa
 
 import (
 	"math/rand"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -40,6 +42,10 @@ func TestRoundsAreAnswerable(t *testing.T) {
 					if n == 0 || !keys[q.Target] {
 						t.Errorf("%s: bad find-letter question %+v", step, q)
 					}
+					continue
+				}
+				if lv >= LevelAccent {
+					checkLaterLevel(t, g, q)
 					continue
 				}
 				if !Decodable(q.Word.Text, g.Reached) {
@@ -84,6 +90,100 @@ func TestRoundAtEveryStep(t *testing.T) {
 			if n := len(g.Round(lv)); n != QuestionsPerRound {
 				t.Fatalf("step %d level %d: %d questions", reached, lv, n)
 			}
+		}
+	}
+}
+
+// checkLaterLevel checks one question of the accent, article and sentence levels.
+func checkLaterLevel(t *testing.T, g *Generator, q Question) {
+	t.Helper()
+	if q.Level == LevelFindLetter {
+		return // the fallback when nothing can be read yet
+	}
+	if q.Level.HasPicture() && !Decodable(q.Word.Text, g.Reached) {
+		t.Errorf("%q is not decodable yet", q.Word.Text)
+	}
+	if q.Level == LevelAccent {
+		at, err := strconv.Atoi(q.Answer[0])
+		if err != nil || q.Shown[at] == q.Full[at] || dropAccent.Replace(q.Full[at]) != q.Shown[at] {
+			t.Errorf("accent of %q: answer %v shown %v", q.Word.Text, q.Answer, q.Shown)
+		}
+		if pos, ok := q.AccentTap(at); !ok || pos != at {
+			t.Errorf("%q: tapping the accented vowel must be right", q.Word.Text)
+		}
+		return
+	}
+	if !q.Level.HasPicture() && !SentenceDecodable(strings.Join(q.Full, " "), g.Reached) {
+		t.Errorf("%q cannot be read yet", q.Full)
+	}
+	k := 0
+	for i, s := range q.Shown {
+		if s != "" {
+			continue
+		}
+		if q.Answer[k] != q.Full[i] || !slices.Contains(q.Keys, q.Answer[k]) {
+			t.Errorf("%q: blank %d wants %q, keys %q", q.Full, i, q.Answer[k], q.Keys)
+		}
+		k++
+	}
+	if k == 0 || k != len(q.Answer) {
+		t.Errorf("%q: %d blanks, %d answers", q.Full, k, len(q.Answer))
+	}
+}
+
+func TestSentenceBank(t *testing.T) {
+	for _, s := range Sentences {
+		seen, small := map[string]bool{}, false
+		ws := strings.Fields(s)
+		for _, w := range ws {
+			if seen[w] {
+				t.Errorf("%q has %q twice: its tiles would be ambiguous", s, w)
+			}
+			seen[w] = true
+			small = small || isSmallWord(w)
+		}
+		if !small || !strings.HasSuffix(s, ".") || len(ws) > 6 {
+			t.Errorf("%q needs one of %v, a full stop and at most 6 words", s, smallWords)
+		}
+		if !SentenceDecodable(s, len(Steps)-1) {
+			t.Errorf("%q uses a letter outside Steps", s)
+		}
+	}
+	n := 0
+	for _, s := range Sentences {
+		if SentenceDecodable(s, StepIndex("ι")) {
+			n++
+		}
+	}
+	if n < QuestionsPerRound {
+		t.Errorf("only %d sentences at the end of unit 2", n)
+	}
+}
+
+func TestAccentTap(t *testing.T) {
+	g := &Generator{Rand: rand.New(rand.NewSource(1)), Reached: len(Steps) - 1}
+	q := g.wordQuestion(LevelAccent, Word{Text: "λουλούδι"})
+	if q.Answer[0] != "5" { // λ ο υ λ ο ύ δ ι
+		t.Fatalf("λουλούδι: accent at %v", q.Answer)
+	}
+	if pos, ok := q.AccentTap(4); !ok || pos != 5 {
+		t.Error("tapping the ο of ού means ού")
+	}
+	if pos, _ := q.AccentTap(1); pos != 2 {
+		t.Error("the first ου is a different sound")
+	}
+	if _, ok := q.AccentTap(0); ok {
+		t.Error("a consonant is not an answer")
+	}
+	if accentAt("φως") != -1 {
+		t.Error("φως has no accent")
+	}
+}
+
+func TestFirstSyllable(t *testing.T) {
+	for w, want := range map[string]bool{"καρότο": true, "πόρτα": false, "πιάνο": false, "σπίτι": false, "μπάλα": false, "κουτί": false} {
+		if hasOpenFirstSyllable(Word{Text: w}) != want {
+			t.Errorf("hasOpenFirstSyllable(%s) != %v", w, want)
 		}
 	}
 }

@@ -21,7 +21,7 @@ offline on the web build and on macOS, and no text is sent to any service.
 
 **Sentences with numbers are built from pieces.** "Το 5 χωρίζεται σε 2 και ...;"
 is spoken as `Το` + `πέντε` + `χωρίζεται σε` + `δύο` + `και πόσα;`. That keeps
-the set at 105 clips (about 1.4 MB) for both units instead of several hundred
+the set at 122 clips for all three units instead of several hundred
 full sentences.
 The cost is slightly choppier prosody at the joins; a human recording with a
 steady, neutral tone on the number clips hides most of it.
@@ -36,6 +36,8 @@ extra number clips.
 - **Wrong answer:** only the new hint ("Όχι τρία! ...").
 - **Correct answer:** a short praise (Μπράβο / Σωστά / Τέλεια).
 - **Unit 2 (+/−):** "πέντε συν δύο", stories told by the world's hero, and the matching hints.
+- **Unit 3 (practice):** symbols, neighbours, the number mushroom, column addition and picture stories, from the same number clips.
+- **Γλώσσα sentences:** the narrator reads the instruction, never the sentence: reading it is the exercise.
 - **Counting (level 1):** tapping an item says its number.
 - **Screens:** world list, level list, locked world or level, end of round, help card.
 - **Replay:** tap the speech bubble, the mascot, or the round speaker button.

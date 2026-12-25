@@ -210,8 +210,8 @@ func TestOldBakeryFlagStillHonored(t *testing.T) {
 }
 
 func TestTotalStarsMaxCoversAllUnits(t *testing.T) {
-	if MaxTotalStars != 50 {
-		t.Fatalf("2 units x 5 levels x 5 stars = 50, got MaxTotalStars=%d", MaxTotalStars)
+	if MaxTotalStars != 75 {
+		t.Fatalf("3 units x 5 levels x 5 stars = 75, got MaxTotalStars=%d", MaxTotalStars)
 	}
 	g := newTestGame(t, map[int]int{})
 	for m := GameMode(0); m < NumModes; m++ {

@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"math"
 	"math/rand"
+	"strconv"
 	"strings"
 	"time"
 
@@ -148,15 +149,21 @@ func (g *Game) startRound(l glossa.Level) {
 
 func (g *Game) loadQuestion() {
 	g.q = g.qs[g.qi]
-	g.orig = nil
-	for _, r := range g.q.Word.Text {
-		g.orig = append(g.orig, string(r))
+	g.orig = g.q.Full
+	if g.orig == nil {
+		for _, r := range g.q.Word.Text {
+			g.orig = append(g.orig, string(r))
+		}
 	}
 	g.blanks = nil
 	for i, s := range g.q.Shown {
 		if s == "" {
 			g.blanks = append(g.blanks, i)
 		}
+	}
+	if g.q.Level == glossa.LevelAccent {
+		at, _ := strconv.Atoi(g.q.Answer[0])
+		g.blanks = []int{at} // shown without its accent rather than left empty
 	}
 	g.filled, g.attempts = 0, 0
 	g.disabled = map[string]bool{}
@@ -187,8 +194,8 @@ func (g *Game) grade() {
 // only at the first try): digraph keys are never pressed alone, so this
 // is how μπ or ου earn their wagons.
 func (g *Game) recordDigraphs() {
-	if g.q.Level == glossa.LevelFindLetter {
-		return
+	if g.q.Level == glossa.LevelFindLetter || g.q.Level >= glossa.LevelAccent {
+		return // the later levels do not ask the child to spell the word
 	}
 	for _, gr := range glossa.Graphemes(g.q.Word.Text) {
 		if glossa.IsDigraph(gr) {
@@ -421,7 +428,7 @@ func (g *Game) updatePlaying(x, y float64, clicked bool) {
 		g.voice.Say(glossa.VMenu)
 		return
 	}
-	if clicked && (replayButton().Contains(x, y) || (g.q.Level != glossa.LevelFindLetter && pictureCard().Contains(x, y))) {
+	if clicked && (replayButton().Contains(x, y) || (g.q.Level.HasPicture() && pictureCard().Contains(x, y))) {
 		g.voice.Say(g.q.PromptVoice()...)
 		return
 	}
@@ -432,6 +439,17 @@ func (g *Game) updatePlaying(x, y float64, clicked bool) {
 		for i := range g.q.Grid {
 			if gridCell(i, len(g.q.Grid)).Contains(x, y) {
 				g.tapCell(i)
+				return
+			}
+		}
+		return
+	}
+	if g.q.Level == glossa.LevelAccent {
+		for i := range g.q.Shown {
+			if clicked && letterSlot(i, len(g.q.Shown)).Contains(x, y) {
+				if pos, ok := g.q.AccentTap(i); ok {
+					g.press(strconv.Itoa(pos))
+				}
 				return
 			}
 		}
@@ -450,7 +468,7 @@ func (g *Game) updatePlaying(x, y float64, clicked bool) {
 		return
 	}
 	for i, k := range g.q.Keys {
-		if keyButton(i, len(g.q.Keys)).Contains(x, y) {
+		if g.keyRect(i).Contains(x, y) {
 			g.press(k)
 			return
 		}
@@ -482,6 +500,26 @@ func (g *Game) tapCell(i int) {
 	g.mistake()
 }
 
+// recordLetter keeps letter statistics for the levels answered with letters.
+func (g *Game) recordLetter(key string, right bool) {
+	if g.q.Level < glossa.LevelAccent {
+		g.save.record(key, right)
+	}
+}
+
+// placed reports whether a word tile already sits in the sentence.
+func (g *Game) placed(k string) bool {
+	if g.q.Level != glossa.LevelSentence {
+		return false
+	}
+	for _, w := range g.q.Answer[:g.filled] {
+		if w == k {
+			return true
+		}
+	}
+	return false
+}
+
 type result int
 
 const (
@@ -494,7 +532,7 @@ const (
 // answer applies one key to the current word and says what happened. It
 // has no sound or drawing, so tests can drive it.
 func (g *Game) answer(k string) result {
-	if g.disabled[k] || g.filled >= len(g.q.Answer) {
+	if g.disabled[k] || g.filled >= len(g.q.Answer) || g.placed(k) {
 		return ignored
 	}
 	want := g.q.Answer[g.filled]
@@ -502,10 +540,10 @@ func (g *Game) answer(k string) result {
 		g.disabled[k] = true
 		g.wobbleKey = k
 		g.attempts++
-		g.save.record(want, false)
+		g.recordLetter(want, false)
 		return wrongKey
 	}
-	g.save.record(want, true)
+	g.recordLetter(want, true)
 	pos := g.blanks[g.filled]
 	g.q.Shown[pos] = g.orig[pos]
 	g.filled++

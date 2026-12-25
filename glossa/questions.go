@@ -2,19 +2,25 @@ package glossa
 
 import (
 	"math/rand"
+	"strconv"
 	"strings"
 	"unicode"
 )
 
-// Level is one Γλώσσα level. The first five follow book Α' (letters).
+// Level is one Γλώσσα level: letters and words first, then sentences. Level
+// numbers are save-file keys, so new levels go at the end.
 type Level int
 
 const (
 	LevelFindLetter      Level = iota // tap every τ/Τ in a grid
 	LevelFirstLetter                  // picture → its first letter
-	LevelMissingSyllable              // picture + word with the last syllable blank
+	LevelMissingSyllable              // picture + word with the first or last syllable blank
 	LevelMissingLetter                // picture + word with one letter blank
 	LevelSpellWord                    // picture + blanks → type the whole word
+	LevelAccent                       // picture + word without its accent → tap the vowel
+	LevelArticle                      // picture + word → ο, η or το
+	LevelSmallWord                    // sentence with έχει, είναι or και missing
+	LevelSentence                     // put the words of a sentence in order
 	NumLevels
 )
 
@@ -29,6 +35,10 @@ var Levels = [NumLevels]LevelInfo{
 	{"Συλλαβούλες", "Συμπλήρωσε τη συλλαβή"},
 	{"Λείπει ένα γράμμα", "Βρες το γράμμα που λείπει"},
 	{"Γράψε τη λέξη", "Γράψε τη λέξη της εικόνας"},
+	{"Βάλε τον τόνο", "Πάτα το γράμμα που θέλει τόνο"},
+	{"Ο, η ή το;", "Βάλε το σωστό άρθρο"},
+	{"Μικρές λέξεις", "Συμπλήρωσε: έχει, είναι, και"},
+	{"Φτιάξε την πρόταση", "Βάλε τις λέξεις στη σειρά"},
 }
 
 // QuestionsPerRound matches the math game (RoundsPerGame).
@@ -51,6 +61,28 @@ type Question struct {
 	Shown    []string
 	Answer   []string
 	Keys     []string
+
+	// Full is what Shown looks like once solved. Nil means the word's letters.
+	// LevelArticle and the sentence levels hold whole words in Full, Shown,
+	// Answer and Keys. LevelAccent has no Keys: Answer is the position of the
+	// accented letter, as a number.
+	Full []string
+}
+
+// Steps lists the letters and sounds the question practises.
+func (q Question) Steps() []string {
+	if q.Level == LevelSmallWord || q.Level == LevelSentence {
+		return sentenceSteps(strings.Join(q.Full, " "))
+	}
+	return Graphemes(q.Word.Text)
+}
+
+// WholeWords reports whether the level's pieces are words, not letters.
+func (l Level) WholeWords() bool { return l >= LevelArticle && l < NumLevels }
+
+// HasPicture reports whether the level shows a word's picture.
+func (l Level) HasPicture() bool {
+	return l != LevelFindLetter && l != LevelSmallWord && l != LevelSentence
 }
 
 // Prompt is the instruction line for the question.
@@ -64,6 +96,14 @@ func (q Question) Prompt() string {
 		return "Ποια συλλαβή λείπει;"
 	case LevelMissingLetter:
 		return "Ποιο γράμμα λείπει;"
+	case LevelAccent:
+		return "Πού μπαίνει ο τόνος;"
+	case LevelArticle:
+		return "Ταιριάζει ο, η ή το;"
+	case LevelSmallWord:
+		return "Ποια λέξη λείπει;"
+	case LevelSentence:
+		return "Βάλε τις λέξεις στη σειρά!"
 	default:
 		return "Γράψε τη λέξη!"
 	}
@@ -78,6 +118,14 @@ func (q Question) Hint() string {
 		return "Πες τη λέξη αργά: ποιος είναι ο πρώτος ήχος;"
 	case LevelMissingSyllable:
 		return "Χώρισε τη λέξη σε συλλαβές: " + Syllables(q.Word.Text)
+	case LevelAccent:
+		return "Φώναξε τη λέξη: ποιο κομμάτι ακούγεται πιο δυνατά;"
+	case LevelArticle:
+		return "Πες και τα τρία μπροστά από τη λέξη: ποιο ακούγεται σωστό;"
+	case LevelSmallWord:
+		return "Διάβασε την πρόταση με κάθε λέξη: ποια ταιριάζει;"
+	case LevelSentence:
+		return "Η πρώτη λέξη έχει κεφαλαίο και η τελευταία έχει τελεία!"
 	default:
 		return "Πες τη λέξη αργά, γράμμα γράμμα."
 	}
@@ -222,43 +270,52 @@ func (g *Generator) newest() string {
 	return "α"
 }
 
+// practises reports whether text made of these steps fits the round's focus.
+func (g *Generator) practises(steps []string) bool {
+	for _, st := range steps {
+		switch g.Focus {
+		case FocusRange:
+			if g.inFocus(StepIndex(st)) {
+				return true
+			}
+		case FocusAll:
+			return true
+		default:
+			if st == Steps[g.Reached] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // candidates returns decodable words passing ok, newest-sound words first
 // in a shuffled order so rounds favour what the class is learning now.
 func (g *Generator) candidates(ok func(Word) bool) []Word {
 	var fresh, older []Word
-	newestStep := Steps[g.Reached]
 	for _, w := range Words {
 		if !Decodable(w.Text, g.Reached) || !ok(w) {
 			continue
 		}
-		has := false
-		for _, gr := range Graphemes(w.Text) {
-			switch g.Focus {
-			case FocusRange:
-				if g.inFocus(StepIndex(gr)) {
-					has = true
-				}
-			case FocusAll:
-				has = true
-			default:
-				if gr == newestStep {
-					has = true
-				}
-			}
-		}
-		if has {
+		if g.practises(Graphemes(w.Text)) {
 			fresh = append(fresh, w)
 		} else {
 			older = append(older, w)
 		}
 	}
+	return mixFocus(g, fresh, older)
+}
+
+// mixFocus shuffles and joins the two groups, so that the first
+// QuestionsPerRound items are the round.
+func mixFocus[T any](g *Generator, fresh, older []T) []T {
 	g.Rand.Shuffle(len(fresh), func(i, j int) { fresh[i], fresh[j] = fresh[j], fresh[i] })
 	g.Rand.Shuffle(len(older), func(i, j int) { older[i], older[j] = older[j], older[i] })
 	if g.Focus == FocusRange && len(fresh) > FocusShare && len(older) > 0 {
-		// Station words first, then review, then the rest: a round takes
+		// Station items first, then review, then the rest: a round takes
 		// the first QuestionsPerRound.
 		review := min(QuestionsPerRound-FocusShare, len(older))
-		out := append([]Word(nil), fresh[:FocusShare]...)
+		out := append([]T(nil), fresh[:FocusShare]...)
 		out = append(out, older[:review]...)
 		out = append(out, fresh[FocusShare:]...)
 		return append(out, older[review:]...)
@@ -269,8 +326,17 @@ func (g *Generator) candidates(ok func(Word) bool) []Word {
 // Round builds QuestionsPerRound questions for a level. If too few words
 // fit, words repeat rather than the round coming up short.
 func (g *Generator) Round(level Level) []Question {
+	if level == LevelSmallWord || level == LevelSentence {
+		if ss := g.sentenceRound(); len(ss) > 0 {
+			qs := make([]Question, QuestionsPerRound)
+			for i := range qs {
+				qs[i] = g.sentenceQuestion(level, ss[i%len(ss)])
+			}
+			return qs
+		}
+	}
 	var words []Word
-	if level != LevelFindLetter {
+	if level != LevelFindLetter && level != LevelSmallWord && level != LevelSentence {
 		words = g.wordsFor(level)
 	}
 	if len(words) == 0 {
@@ -294,14 +360,16 @@ func (g *Generator) wordsFor(level Level) []Word {
 	var ok func(Word) bool
 	switch level {
 	case LevelMissingSyllable:
-		ok = hasOpenLastSyllable
+		ok = func(w Word) bool { return hasOpenLastSyllable(w) || hasOpenFirstSyllable(w) }
+	case LevelAccent:
+		ok = func(w Word) bool { return accentAt(w.Text) >= 0 }
 	case LevelSpellWord:
 		ok = func(w Word) bool { return len(letters(w.Text)) <= 6 }
 	default:
 		ok = func(Word) bool { return true }
 	}
 	words := g.candidates(ok)
-	if len(words) == 0 {
+	if len(words) == 0 && level != LevelAccent {
 		words = g.candidates(func(Word) bool { return true })
 	}
 	return words
@@ -319,6 +387,17 @@ func hasOpenLastSyllable(w Word) bool {
 	return !d[n-1] && !d[n-2] && !d[n-3]
 }
 
+// hasOpenFirstSyllable: the word starts consonant + vowel + consonant +
+// vowel, so the first syllable is a clear pair too (κα-ρό-το, but not πόρ-τα).
+func hasOpenFirstSyllable(w Word) bool {
+	ls := letters(w.Text)
+	if len(ls) < 4 || isVowel(ls[0]) || !isVowel(ls[1]) || isVowel(ls[2]) || !isVowel(ls[3]) {
+		return false
+	}
+	d := inDigraph(w.Text)
+	return !d[0] && !d[1] && !d[2]
+}
+
 func (g *Generator) wordQuestion(level Level, w Word) Question {
 	q := Question{Level: level, Word: w, Keys: Keys(g.Reached)}
 	ls := letters(w.Text)
@@ -331,8 +410,26 @@ func (g *Generator) wordQuestion(level Level, w Word) Question {
 	case LevelFirstLetter:
 		blank(0)
 	case LevelMissingSyllable:
-		blank(len(ls) - 2)
-		blank(len(ls) - 1)
+		first, last := hasOpenFirstSyllable(w), hasOpenLastSyllable(w)
+		if first && (!last || g.Rand.Intn(2) == 0) {
+			blank(0)
+			blank(1)
+		} else {
+			blank(len(ls) - 2)
+			blank(len(ls) - 1)
+		}
+	case LevelAccent:
+		q.Keys = nil
+		q.Full = ls
+		if at := accentAt(w.Text); at >= 0 {
+			q.Shown[at] = dropAccent.Replace(ls[at])
+			q.Answer = []string{strconv.Itoa(at)}
+		}
+	case LevelArticle:
+		q.Full = []string{w.Article, w.Text}
+		q.Shown = []string{"", w.Text}
+		q.Answer = []string{w.Article}
+		q.Keys = []string{"ο", "η", "το"}
 	case LevelMissingLetter:
 		d := inDigraph(w.Text)
 		lean := g.target()

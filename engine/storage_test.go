@@ -20,3 +20,17 @@ func TestSaveRoundTrip(t *testing.T) {
 		t.Error("native save path for the math game changed; old saves would be lost")
 	}
 }
+
+// Test mode reads the real save but must never change it.
+func TestTestModeSavesNothing(t *testing.T) {
+	dir := t.TempDir()
+	saveDir = func() string { return dir }
+	SaveJSON("k", 7)
+	TestMode = true
+	defer func() { TestMode = false }()
+	SaveJSON("k", 99)
+	var got int
+	if !LoadJSON("k", &got) || got != 7 {
+		t.Fatalf("test mode changed the save: %d", got)
+	}
+}
