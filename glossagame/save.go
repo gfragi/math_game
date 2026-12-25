@@ -93,9 +93,18 @@ func normalize(s SaveData) SaveData {
 func loadSave() SaveData {
 	s := defaultSave()
 	if !engine.LoadJSON(storageKey, &s) {
-		return defaultSave()
+		return testModeSave(defaultSave())
 	}
-	return normalize(s)
+	return testModeSave(normalize(s))
+}
+
+// testModeSave starts engine.TestMode with every letter reached, which opens
+// every station. «Φτάσαμε στο…» can still be moved to try an earlier point.
+func testModeSave(s SaveData) SaveData {
+	if engine.TestMode {
+		s.Reached = len(glossa.Steps) - 1
+	}
+	return s
 }
 
 func (s SaveData) store() { engine.SaveJSON(storageKey, s) }
@@ -164,7 +173,7 @@ func (s SaveData) levelUnlocked(station int, l glossa.Level) bool {
 	if l >= glossa.NumLevels {
 		return false
 	}
-	return s.best(station, l-1) >= LevelPassStars || s.best(station, l) > 0
+	return engine.TestMode || s.best(station, l-1) >= LevelPassStars || s.best(station, l) > 0
 }
 
 // Texts for the reset dialog in the parent view.

@@ -15,24 +15,32 @@ type VoiceLine struct {
 // Fixed clip keys. Sentences that name a word or letter are spoken as two
 // clips: the phrase, then the word («Ποιο γράμμα λείπει από τη λέξη» + «κότα»).
 const (
-	VFindA     = "find_a" // "Πάτα όλα τα" + letter name
-	VFindB     = "find_b" // "κεφαλαία και μικρά!"
-	VFirst     = "first"  // + word
-	VSyllable  = "syllable"
-	VMissing   = "missing"
-	VSpell     = "spell"
-	VHintFind  = "hint_find"
-	VHintFirst = "hint_first"
-	VHintSyl   = "hint_syl" // + word
-	VHintSlow  = "hint_slow"
-	VPraise1   = "praise_1"
-	VPraise2   = "praise_2"
-	VPraise3   = "praise_3"
-	VMenu      = "menu_level"
-	VDoneGood  = "done_good"
-	VDoneTry   = "done_try"
-	VDoneOpen  = "done_open"
-	VDoneRetry = "done_retry"
+	VFindA         = "find_a" // "Πάτα όλα τα" + letter name
+	VFindB         = "find_b" // "κεφαλαία και μικρά!"
+	VFirst         = "first"  // + word
+	VSyllable      = "syllable"
+	VMissing       = "missing"
+	VSpell         = "spell"
+	VHintFind      = "hint_find"
+	VHintFirst     = "hint_first"
+	VHintSyl       = "hint_syl" // + word
+	VHintSlow      = "hint_slow"
+	VAccent        = "accent"  // + word
+	VArticle       = "article" // + word
+	VSmallWord     = "small_word"
+	VSentence      = "sentence"
+	VHintAccent    = "hint_accent"
+	VHintArticle   = "hint_article"
+	VHintSmallWord = "hint_small_word"
+	VHintSentence  = "hint_sentence"
+	VPraise1       = "praise_1"
+	VPraise2       = "praise_2"
+	VPraise3       = "praise_3"
+	VMenu          = "menu_level"
+	VDoneGood      = "done_good"
+	VDoneTry       = "done_try"
+	VDoneOpen      = "done_open"
+	VDoneRetry     = "done_retry"
 
 	// The train (glossagame/worlds.go)
 	VHelp          = "help"
@@ -72,6 +80,14 @@ var voiceFixed = []VoiceLine{
 	{VHintFirst, "Πες τη λέξη αργά: ποιος είναι ο πρώτος ήχος;", ""},
 	{VHintSyl, "Χώρισε τη λέξη σε συλλαβές:", "Ακολουθεί η λέξη."},
 	{VHintSlow, "Πες τη λέξη αργά, γράμμα γράμμα.", ""},
+	{VAccent, "Πού μπαίνει ο τόνος στη λέξη", "Ακολουθεί η λέξη, ερωτηματικός τόνος."},
+	{VArticle, "Ταιριάζει ο, η, ή το, μπροστά από τη λέξη", "Ακολουθεί η λέξη, ερωτηματικός τόνος."},
+	{VSmallWord, "Διάβασε την πρόταση. Ποια λέξη λείπει;", ""},
+	{VSentence, "Βάλε τις λέξεις στη σειρά και φτιάξε μια πρόταση!", ""},
+	{VHintAccent, "Φώναξε τη λέξη: ποιο κομμάτι ακούγεται πιο δυνατά;", "Ακολουθεί η λέξη."},
+	{VHintArticle, "Πες και τα τρία μπροστά από τη λέξη: ποιο ακούγεται σωστό;", ""},
+	{VHintSmallWord, "Διάβασε την πρόταση με κάθε λέξη: ποια ταιριάζει;", ""},
+	{VHintSentence, "Η πρώτη λέξη έχει κεφαλαίο, και η τελευταία έχει τελεία!", ""},
 	{VPraise1, "Μπράβο!", ""},
 	{VPraise2, "Σωστά!", ""},
 	{VPraise3, "Τέλεια!", ""},
@@ -145,6 +161,14 @@ func (q Question) PromptVoice() []string {
 		return []string{VSyllable, WordVoice(q.Word)}
 	case LevelMissingLetter:
 		return []string{VMissing, WordVoice(q.Word)}
+	case LevelAccent:
+		return []string{VAccent, WordVoice(q.Word)}
+	case LevelArticle:
+		return []string{VArticle, WordVoice(q.Word)}
+	case LevelSmallWord:
+		return []string{VSmallWord}
+	case LevelSentence:
+		return []string{VSentence}
 	default:
 		return []string{VSpell, WordVoice(q.Word)}
 	}
@@ -159,6 +183,14 @@ func (q Question) HintVoice() []string {
 		return []string{VHintFirst, WordVoice(q.Word)}
 	case LevelMissingSyllable:
 		return []string{VHintSyl, WordVoice(q.Word)}
+	case LevelAccent:
+		return []string{VHintAccent, WordVoice(q.Word)}
+	case LevelArticle:
+		return []string{VHintArticle}
+	case LevelSmallWord:
+		return []string{VHintSmallWord}
+	case LevelSentence:
+		return []string{VHintSentence}
 	default:
 		return []string{VHintSlow, WordVoice(q.Word)}
 	}

@@ -13,8 +13,11 @@ func LoadJSON(key string, v any) bool {
 }
 
 // SaveJSON stores v under key. Saves stay on the device: localStorage in
-// the browser, a dot-file in the home folder natively.
+// the browser, a dot-file in the home folder natively. TestMode saves nothing.
 func SaveJSON(key string, v any) {
+	if TestMode {
+		return
+	}
 	b, err := json.Marshal(v)
 	if err != nil {
 		return

@@ -172,6 +172,25 @@ const (
 
 	// Help card
 	Help = "help"
+
+	// Unit 3: practice
+	SymbolPrompt    = "symbol_prompt"
+	And             = "and" // between two numbers
+	HintSymbol      = "hint_symbol"
+	Before          = "before" // + N
+	After           = "after"  // + N
+	NeighbourSub    = "neighbour_sub"
+	HintNeighbour   = "hint_neighbour"
+	MushroomSub     = "mushroom_sub"
+	ColumnSub       = "column_sub"
+	StoryAppleA     = "story_apple_a" // + N + StoryAppleB + N
+	StoryAppleB     = "story_apple_b"
+	StoryBalloonA   = "story_balloon_a"
+	StoryBalloonB   = "story_balloon_b"
+	StoryFishA      = "story_fish_a"
+	StoryFishB      = "story_fish_b"
+	AllTogether     = "all_together"
+	HintAllTogether = "hint_all_together"
 )
 
 var fixed = []Line{
@@ -252,6 +271,24 @@ var fixed = []Line{
 	{WinTry, "Καλή προσπάθεια!", ""},
 	{WinRetryA, "Χρειάζεσαι", "Ακολουθεί αριθμός."},
 	{WinRetryB, "αστέρια για το επόμενο επίπεδο. Δοκίμασε ξανά!", ""},
+
+	{SymbolPrompt, "Ποιο σύμβολο ταιριάζει ανάμεσα στους αριθμούς;", ""},
+	{And, "και", "Ανάμεσα σε δύο αριθμούς."},
+	{HintSymbol, "Το ανοιχτό στόμα κοιτάζει τα περισσότερα. Αν είναι ίσα, βάζουμε το ίσον!", ""},
+	{Before, "Ποιος αριθμός είναι ακριβώς πριν από το", "Έμφαση στο «πριν». Ακολουθεί αριθμός."},
+	{After, "Ποιος αριθμός είναι ακριβώς μετά από το", "Έμφαση στο «μετά». Ακολουθεί αριθμός."},
+	{NeighbourSub, "Βρες τους δύο γείτονες του αριθμού!", ""},
+	{HintNeighbour, "Μέτρησε με τη σειρά πάνω στην κάμπια!", ""},
+	{MushroomSub, "Συμπλήρωσε όλους τους αριθμούς που λείπουν!", ""},
+	{ColumnSub, "Γράψε το αποτέλεσμα κάτω από τη γραμμή!", ""},
+	{StoryAppleA, "Το καλάθι έχει", "Ακολουθεί αριθμός."},
+	{StoryAppleB, "μήλα. Βάζουμε άλλα", "Ακολουθεί αριθμός."},
+	{StoryBalloonA, "Ο Πάνος κρατά", "Ακολουθεί αριθμός."},
+	{StoryBalloonB, "μπαλόνια. Παίρνει άλλα", "Ακολουθεί αριθμός."},
+	{StoryFishA, "Η γυάλα έχει", "Ακολουθεί αριθμός."},
+	{StoryFishB, "ψαράκια. Έρχονται άλλα", "Ακολουθεί αριθμός."},
+	{AllTogether, "Πόσα είναι όλα μαζί;", ""},
+	{HintAllTogether, "Μέτρησέ τα όλα μαζί, ένα ένα!", ""},
 
 	// HelpPassStars below must match game.LevelPassStars (a test checks it).
 	{Help, "Πώς παίζουμε; Χρυσό αστέρι: σωστή απάντηση με την πρώτη προσπάθεια. " +

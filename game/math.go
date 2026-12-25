@@ -257,6 +257,9 @@ func GenerateQuestion(mode GameMode, roundIndex int, theme *Theme) Question {
 			q.PromptVoice = []string{voice.MixedQuick, voice.N(q.PartA), voice.Minus, voice.N(q.PartB), voice.HowMuch}
 			q.SubVoice = []string{voice.MixedMinus}
 		}
+
+	default:
+		generatePracticeQuestion(&q, roundIndex, theme)
 	}
 
 	return q
@@ -305,10 +308,15 @@ func setAddition(q *Question, total int, allowZero bool) {
 	if !allowZero {
 		partA = rand.Intn(total-1) + 1 // 1..total-1
 	}
+	setAdditionParts(q, partA, total-partA)
+}
+
+// setAdditionParts fills partA + partB = ? with two item groups.
+func setAdditionParts(q *Question, partA, partB int) {
 	q.PartA = partA
-	q.PartB = total - partA
-	q.TargetTotal = total
-	q.CorrectAnswer = total
+	q.PartB = partB
+	q.TargetTotal = partA + partB
+	q.CorrectAnswer = partA + partB
 	q.OpSymbol = "+"
 	q.ItemsA = generateGroupItems(q.PartA, 310, 260, 260, 140)
 	q.ItemsB = generateGroupItems(q.PartB, 710, 260, 260, 140)

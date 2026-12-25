@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -69,14 +70,11 @@ func stationCard(i int) engine.Button {
 	return engine.Button{X: x + float64(i%3)*(w+gapX), Y: 150 + float64(i/3)*(h+gapY), W: w, H: h}
 }
 
+// levelCard is level i's card in a 3x3 grid.
 func levelCard(i int) engine.Button {
-	const w, h, gap = 360.0, 190.0, 24.0
-	if i < 3 {
-		x := (sw - (3*w + 2*gap)) / 2
-		return engine.Button{X: x + float64(i)*(w+gap), Y: 120, W: w, H: h}
-	}
-	x := (sw - (2*w + gap)) / 2
-	return engine.Button{X: x + float64(i-3)*(w+gap), Y: 120 + h + 20, W: w, H: h}
+	const w, h, gapX, gapY = 370.0, 140.0, 22.0, 8.0
+	x := (sw - (3*w + 2*gapX)) / 2
+	return engine.Button{X: x + float64(i%3)*(w+gapX), Y: 100 + float64(i/3)*(h+gapY), W: w, H: h}
 }
 
 func stepButton(i int) engine.Button {
@@ -104,6 +102,30 @@ func keyButton(i, n int) engine.Button {
 		y = 500 + float64(row)*(h+gap)
 	}
 	return engine.Button{X: x0 + float64(col)*(w+gap), Y: y, W: w, H: h}
+}
+
+// wordKey is word tile i of n, for the levels answered with whole words.
+func wordKey(i, n int) engine.Button {
+	const gap, h = 14.0, 84.0
+	w := math.Min(210, (sw-80-float64(n-1)*gap)/float64(n))
+	x0 := (sw - (float64(n)*w + float64(n-1)*gap)) / 2
+	return engine.Button{X: x0 + float64(i)*(w+gap), Y: 520, W: w, H: h}
+}
+
+// keyRect is answer key i of the current question.
+func (g *Game) keyRect(i int) engine.Button {
+	if g.q.Level.WholeWords() {
+		return wordKey(i, len(g.q.Keys))
+	}
+	return keyButton(i, len(g.q.Keys))
+}
+
+// letterSlot is letter i of an n-letter word, right of the picture.
+func letterSlot(i, n int) engine.Button {
+	const areaX, areaW, gap = 410.0, 800.0, 10.0
+	w := math.Min(84, (areaW-float64(n-1)*gap)/float64(n))
+	x0 := areaX + (areaW-(float64(n)*w+float64(n-1)*gap))/2
+	return engine.Button{X: x0 + float64(i)*(w+gap), Y: 270, W: w, H: 120}
 }
 
 func gridCell(i, n int) engine.Button {
@@ -371,10 +393,10 @@ func (g *Game) drawLevels(screen *ebiten.Image) {
 		}
 		rect(screen, card, fill, border, 4)
 		info := glossa.Levels[l]
-		g.r.DrawText(screen, fmt.Sprintf("%d. %s", l+1, info.Title), card.X+card.W/2, card.Y+22, "large", titleClr, text.AlignCenter)
-		g.r.DrawText(screen, info.Desc, card.X+card.W/2, card.Y+68, "small", descClr, text.AlignCenter)
+		g.r.DrawText(screen, fmt.Sprintf("%d. %s", l+1, info.Title), card.X+card.W/2, card.Y+12, "large", titleClr, text.AlignCenter)
+		g.r.DrawText(screen, info.Desc, card.X+card.W/2, card.Y+52, "small", descClr, text.AlignCenter)
 		if !open {
-			g.r.DrawLockIcon(screen, card.X+card.W/2, card.Y+135, 14, greyInk)
+			g.r.DrawLockIcon(screen, card.X+card.W/2, card.Y+110, 14, greyInk)
 			continue
 		}
 		best := g.save.best(g.station, l)
@@ -383,7 +405,7 @@ func (g *Game) drawLevels(screen *ebiten.Image) {
 			if s < best {
 				clr = color.RGBA{255, 200, 0, 255}
 			}
-			g.r.DrawStar(screen, card.X+card.W/2+float64(s-2)*44, card.Y+140, 17, clr)
+			g.r.DrawStar(screen, card.X+card.W/2+float64(s-2)*44, card.Y+112, 16, clr)
 		}
 	}
 	g.drawTrain(screen, th, 640)
@@ -542,8 +564,10 @@ func (g *Game) drawGrid(screen *ebiten.Image, th *engine.Theme) {
 func (g *Game) drawWord(screen *ebiten.Image, th *engine.Theme) {
 	// Picture card on the left.
 	card := pictureCard()
-	rect(screen, card, white, th.PrimaryColor, 4)
-	if img := g.picture(g.q.Word); img != nil {
+	if g.q.Level.HasPicture() {
+		rect(screen, card, white, th.PrimaryColor, 4)
+	}
+	if img := g.picture(g.q.Word); g.q.Level.HasPicture() && img != nil {
 		op := &ebiten.DrawImageOptions{}
 		s := 230 / float64(img.Bounds().Dx())
 		op.GeoM.Scale(s, s)
@@ -552,21 +576,23 @@ func (g *Game) drawWord(screen *ebiten.Image, th *engine.Theme) {
 		screen.DrawImage(img, op)
 	}
 
+	if g.q.Level.WholeWords() {
+		g.drawWholeWords(screen, th)
+		return
+	}
+
 	// Letter slots on the right. «Πρώτο γράμμα» shows only the first slot,
 	// so the rest of the word does not give the answer away.
 	letters := g.q.Shown
 	if g.q.Level == glossa.LevelFirstLetter {
 		letters = letters[:1]
 	}
-	n := float64(len(letters))
-	const areaX, areaW, gap = 410.0, 800.0, 10.0
-	w := math.Min(84, (areaW-(n-1)*gap)/n)
-	x0 := areaX + (areaW-(n*w+(n-1)*gap))/2
+	accent := g.q.Level == glossa.LevelAccent
 	for i, l := range letters {
-		b := engine.Button{X: x0 + float64(i)*(w+gap), Y: 270, W: w, H: 120}
+		b := letterSlot(i, len(letters))
 		current := g.filled < len(g.blanks) && g.blanks[g.filled] == i
 		border := th.PrimaryColor
-		if current {
+		if current && !accent { // for the accent this would give the answer away
 			border = th.AccentColor
 		}
 		if l == "" {
@@ -576,19 +602,72 @@ func (g *Game) drawWord(screen *ebiten.Image, th *engine.Theme) {
 			}
 			continue
 		}
-		rect(screen, b, white, border, 2)
+		fill, clr := white, ink
+		if accent {
+			k := strconv.Itoa(i)
+			switch {
+			case g.filled > 0 && g.blanks[0] == i:
+				fill, border, clr = paleGrn, green, green
+			case g.disabled[k]:
+				fill, border, clr = grey, greyInk, greyInk
+				if k == g.wobbleKey && g.wobble > 0 {
+					b.X += math.Sin(float64(g.wobble)) * 6
+				}
+			case hover(b):
+				border = th.AccentColor
+			}
+		}
+		rect(screen, b, fill, border, 2)
 		size := "huge"
-		if w < 64 {
+		if b.W < 64 {
 			size = "title"
 		}
-		g.textMid(screen, l, b, size, ink) // slots are white in every world
+		g.textMid(screen, l, b, size, clr) // slots are light in every world
+	}
+}
+
+// drawWholeWords draws the article and word, or the sentence, as a row of
+// words. Blanks all have the same width, so they give no clue.
+func (g *Game) drawWholeWords(screen *ebiten.Image, th *engine.Theme) {
+	const gap, h, blankW = 14.0, 90.0, 140.0
+	areaX, areaW, y := 40.0, sw-80, 290.0
+	if g.q.Level.HasPicture() {
+		areaX, areaW = 400, sw-440
+	}
+	width := func(s string) float64 {
+		if s == "" {
+			return blankW
+		}
+		return g.r.TextWidth(s, "title") + 32
+	}
+	total := -gap
+	for _, s := range g.q.Shown {
+		total += width(s) + gap
+	}
+	x := areaX + (areaW-total)/2
+	for i, s := range g.q.Shown {
+		b := engine.Button{X: x, Y: y, W: width(s), H: h}
+		x += b.W + gap
+		if s != "" {
+			rect(screen, b, white, th.PrimaryColor, 2)
+			g.textMid(screen, s, b, "title", ink)
+			continue
+		}
+		border := th.PrimaryColor
+		if g.filled < len(g.blanks) && g.blanks[g.filled] == i {
+			border = th.AccentColor
+			vector.StrokeLine(screen, float32(b.X+14), float32(b.Y+h-16), float32(b.X+b.W-14), float32(b.Y+h-16), 4, border, true)
+		}
+		rect(screen, b, color.RGBA{255, 255, 255, 120}, border, 4)
 	}
 }
 
 func (g *Game) drawKeys(screen *ebiten.Image, th *engine.Theme) {
-	n := len(g.q.Keys)
 	for i, k := range g.q.Keys {
-		b := keyButton(i, n)
+		if g.placed(k) {
+			continue
+		}
+		b := g.keyRect(i)
 		fill, border, clr := white, th.PrimaryColor, ink
 		if g.disabled[k] {
 			fill, border, clr = grey, greyInk, greyInk
@@ -667,7 +746,9 @@ func (g *Game) drawDone(screen *ebiten.Image) {
 		}
 		rect(screen, b, fill, th.PrimaryColor, 0)
 		if hover(b) {
-			rect(screen, b, color.RGBA{255, 255, 255, 40}, th.AccentColor, 3)
+			// A light tint. color.RGBA is premultiplied: 255s here would be solid
+			// white and hide the label.
+			rect(screen, b, color.RGBA{40, 40, 40, 40}, th.AccentColor, 3)
 		}
 		g.textMid(screen, b.Label, b, "medium", clr)
 	}

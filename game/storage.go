@@ -3,7 +3,7 @@ package game
 import "school_games/engine"
 
 // MaxTotalStars is the highest possible TotalStars: 5 stars on every level
-// of every unit (10 levels x 5 = 50 with Units 1 and 2).
+// of every unit (15 levels x 5 = 75 with Units 1 to 3).
 const MaxTotalStars = int(NumModes) * RoundsPerGame
 
 type SaveData struct {

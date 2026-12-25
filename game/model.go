@@ -8,6 +8,7 @@ type UnitID int
 const (
 	UnitNumbers10    UnitID = iota // Ενότητα 1: Οι Αριθμοί ως το 10
 	UnitOperations10               // Ενότητα 2: Πράξεις (+ και -) ως το 10
+	UnitPractice10                 // Ενότητα 3: Εξάσκηση ως το 10
 )
 
 // GameMode is one level. Modes are numbered across units in teaching order,
@@ -28,6 +29,13 @@ const (
 	ModeFamilies
 	ModeStory
 	ModeMixed
+
+	// Unit 3: Practice up to 10 (practice.go)
+	ModeSymbols      // put <, = or > between two numbers
+	ModeNeighbours   // the numbers just before and after
+	ModeMushroom     // fill the missing number bonds of one number
+	ModeColumn       // addition written in a column
+	ModePictureStory // word problems with pictures
 
 	NumModes // number of levels; keep last
 )
@@ -72,6 +80,14 @@ type Question struct {
 	Items           []CountItem
 	Attempts        int
 	DisabledNumbers map[int]bool
+
+	// Unit 3 (practice.go)
+	ShowItems    bool   // symbols: show the objects under the numbers
+	Object       string // stories: which picture to draw
+	BlankRows    []int  // mushroom: first parts of the rows with a blank
+	Answers      []int  // questions with several blanks: the answers in order
+	Step         int    // the blank being asked
+	StepAttempts int    // wrong taps on this blank (Attempts counts them all)
 }
 
 type Particle struct {
