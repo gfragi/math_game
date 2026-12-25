@@ -3,25 +3,31 @@ package game
 import "school_games/engine"
 
 // MaxTotalStars is the highest possible TotalStars: 5 stars on every level
-// of every unit (15 levels x 5 = 75 with Units 1 to 3).
-const MaxTotalStars = int(NumModes) * RoundsPerGame
+// (15 lesson levels and 3 reviews, x 5 = 90).
+const MaxTotalStars = (int(NumModes) + numReviews) * RoundsPerGame
 
 type SaveData struct {
-	TotalStars      int         `json:"total_stars"` // sum of the best score per level (max MaxTotalStars)
-	Diamonds        int         `json:"diamonds"`    // 1 per gold star, always adds up; unlocks worlds
-	BakeryUnlocked  bool        `json:"bakery_unlocked"`
+	TotalStars      int         `json:"total_stars"`     // sum of the best score per level (max MaxTotalStars)
+	Diamonds        int         `json:"diamonds"`        // 1 per gold star, always adds up; unlocks the review worlds
+	BakeryUnlocked  bool        `json:"bakery_unlocked"` // only read, to move older saves (keepOpenWorlds)
 	LevelHighScores map[int]int `json:"level_high_scores"`
 	VoiceOff        bool        `json:"voice_off,omitempty"` // Greek narration muted by the player
 
 	// Facts holds per-question results for the parent/teacher view (see stats.go).
 	// Older saves have none; the view starts filling in from the next round.
 	Facts map[string]FactStat `json:"facts,omitempty"`
+
+	// WorldRules is the version of the world-opening rules; OpenWorlds are
+	// worlds that stay open from before the rules changed (see worlds.go).
+	WorldRules int      `json:"world_rules,omitempty"`
+	OpenWorlds []string `json:"open_worlds,omitempty"`
 }
 
 func DefaultSaveData() SaveData {
 	return SaveData{
 		TotalStars:      0,
 		BakeryUnlocked:  false,
+		WorldRules:      worldRules,
 		LevelHighScores: make(map[int]int),
 		Facts:           make(map[string]FactStat),
 	}
@@ -39,7 +45,7 @@ func normalizeSave(save SaveData) SaveData {
 	if save.Diamonds == 0 && save.TotalStars > 0 {
 		save.Diamonds = save.TotalStars
 	}
-	return save
+	return keepOpenWorlds(save)
 }
 
 // storageKey must not change: it is where every existing save lives

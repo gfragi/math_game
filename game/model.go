@@ -2,17 +2,21 @@ package game
 
 import "image/color"
 
-// UnitID is a teaching unit (Ενότητα). Every unit is playable in every world.
+// UnitID is a teaching unit (Ενότητα) and its index in Units. Each world
+// teaches one unit.
 type UnitID int
 
 const (
-	UnitNumbers10    UnitID = iota // Ενότητα 1: Οι Αριθμοί ως το 10
-	UnitOperations10               // Ενότητα 2: Πράξεις (+ και -) ως το 10
-	UnitPractice10                 // Ενότητα 3: Εξάσκηση ως το 10
+	UnitNumbers10     UnitID = iota // Ενότητα 1: Οι Αριθμοί ως το 10
+	UnitOperations10                // Ενότητα 2: Πράξεις (+ και -) ως το 10
+	UnitPractice10                  // Ενότητα 3: Εξάσκηση ως το 10
+	UnitReviewDino                  // review, mostly unit 1
+	UnitReviewPirate                // review, mostly unit 2
+	UnitReviewUnicorn               // review, mostly unit 3
 )
 
-// GameMode is one level. Modes are numbered across units in teaching order,
-// so the first level of a unit opens after the last level of the previous one.
+// GameMode is one level. Its number is a key in the save file: never change
+// or reuse one.
 type GameMode int
 
 const (
@@ -37,7 +41,17 @@ const (
 	ModeColumn       // addition written in a column
 	ModePictureStory // word problems with pictures
 
-	NumModes // number of levels; keep last
+	NumModes // number of lesson levels; keep last
+)
+
+// Review levels. Each review world has a block of 100 numbers, so it can
+// grow into a real unit without touching older saves.
+const (
+	ModeReviewDino    GameMode = 100
+	ModeReviewPirate  GameMode = 200
+	ModeReviewUnicorn GameMode = 300
+
+	numReviews = 3
 )
 
 type GameState int

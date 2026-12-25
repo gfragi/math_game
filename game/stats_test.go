@@ -2,6 +2,8 @@ package game
 
 import (
 	"encoding/json"
+	"image/color"
+	"math"
 	"sync"
 	"testing"
 )
@@ -196,4 +198,25 @@ func TestAnswersAreSavedBeforeTheRoundEnds(t *testing.T) {
 	if got := LoadSave().Facts["bond:8:3"].Seen; got != 1 {
 		t.Fatalf("saved seen = %d, want 1", got)
 	}
+}
+
+// relLuminance is the WCAG 2 relative luminance of c.
+func relLuminance(c color.RGBA) float64 {
+	ch := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.03928 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*ch(c.R) + 0.7152*ch(c.G) + 0.0722*ch(c.B)
+}
+
+// contrastRatio is the WCAG 2 contrast ratio between two colours (1 to 21).
+func contrastRatio(a, b color.RGBA) float64 {
+	la, lb := relLuminance(a), relLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
 }

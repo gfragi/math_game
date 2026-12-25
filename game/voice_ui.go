@@ -90,8 +90,7 @@ func (g *Game) roundEndVoice() []string {
 	default:
 		keys = append(keys, voice.WinTry)
 	}
-	nextMode := g.mode + 1
-	if nextMode < NumModes && !g.isLevelUnlocked(nextMode) {
+	if _, action := g.afterRound(); action == nextLocked && g.saveData.LevelHighScores[int(g.mode)] < LevelPassStars {
 		keys = append(keys, voice.WinRetryA, voice.N(LevelPassStars), voice.WinRetryB)
 	}
 	return keys

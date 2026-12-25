@@ -155,11 +155,12 @@ const (
 	Praise3 = "praise_3"
 
 	// Menus and locks
-	MenuWorld  = "menu_world"
-	MenuLevel  = "menu_level"
-	LockWorld  = "lock_world"
-	LockLevelA = "lock_level_a" // "Μάζεψε" + N
-	LockLevelB = "lock_level_b" // "αστέρια στο προηγούμενο επίπεδο..."
+	MenuWorld      = "menu_world"
+	MenuLevel      = "menu_level"
+	LockWorld      = "lock_world"
+	LockWorldStars = "lock_world_stars"
+	LockLevelA     = "lock_level_a" // "Μάζεψε" + N
+	LockLevelB     = "lock_level_b" // "αστέρια στο προηγούμενο επίπεδο..."
 
 	// End of round
 	WinNewWorld = "win_new_world"
@@ -261,6 +262,7 @@ var fixed = []Line{
 	{MenuWorld, "Διάλεξε τον κόσμο που θέλεις να παίξεις!", ""},
 	{MenuLevel, "Διάλεξε επίπεδο!", ""},
 	{LockWorld, "Χρειάζεσαι κι άλλα διαμάντια για να ανοίξει αυτός ο κόσμος!", ""},
+	{LockWorldStars, "Για να ανοίξει αυτός ο κόσμος, μάζεψε τέσσερα αστέρια σε κάθε επίπεδο του προηγούμενου!", ""},
 	{LockLevelA, "Μάζεψε", "Ακολουθεί αριθμός."},
 	{LockLevelB, "αστέρια στο προηγούμενο επίπεδο για να ανοίξει!", ""},
 
@@ -293,8 +295,8 @@ var fixed = []Line{
 	// HelpPassStars below must match game.LevelPassStars (a test checks it).
 	{Help, "Πώς παίζουμε; Χρυσό αστέρι: σωστή απάντηση με την πρώτη προσπάθεια. " +
 		"Ασημένιο αστέρι: σωστή απάντηση με τη δεύτερη. " +
-		"Μάζεψε τέσσερα από τα πέντε αστέρια για να ανοίξει το επόμενο επίπεδο. " +
-		"Κάθε χρυσό αστέρι σου δίνει ένα διαμάντι, και με τα διαμάντια ανοίγουν νέοι κόσμοι!", ""},
+		"Μάζεψε τέσσερα από τα πέντε αστέρια για να ανοίξει το επόμενο επίπεδο, και σε κάθε επίπεδο για να ανοίξει ο επόμενος κόσμος. " +
+		"Κάθε χρυσό αστέρι σου δίνει ένα διαμάντι, και με τα διαμάντια ανοίγουν οι κόσμοι της επανάληψης!", ""},
 }
 
 // HelpPassStars is the number of stars the Help clip says a level needs.

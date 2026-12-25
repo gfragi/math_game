@@ -35,7 +35,7 @@ type Theme struct {
 	ItemColor        color.RGBA
 	ItemSecondary    color.RGBA
 	TextColor        color.RGBA
-	RequiredDiamonds int // diamonds needed to unlock (0 = open from the start)
+	RequiredDiamonds int // diamonds needed to unlock (0 = opens in teaching order, see game/worlds.go)
 }
 
 var Themes = map[ThemeID]*Theme{
@@ -97,7 +97,7 @@ var Themes = map[ThemeID]*Theme{
 		ItemColor:        color.RGBA{255, 105, 180, 255},
 		ItemSecondary:    color.RGBA{52, 190, 180, 255},
 		TextColor:        color.RGBA{50, 30, 40, 255},
-		RequiredDiamonds: 10,
+		RequiredDiamonds: 0,
 	},
 	ThemeDino: {
 		ID:               ThemeDino,

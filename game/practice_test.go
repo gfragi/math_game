@@ -6,25 +6,10 @@ import (
 	"school_games/game/voice"
 )
 
-func TestUnit3OpensAfterUnit2(t *testing.T) {
-	g := newTestGame(t, map[int]int{int(ModeStory): 5})
-	unit3 := Units[UnitPractice10]
-	finishRound(g, ModeMixed, 3)
-	if g.isUnitUnlocked(unit3) {
-		t.Fatal("3/5 on the last level of unit 2 must not open unit 3")
-	}
-	finishRound(g, ModeMixed, 4)
-	if !g.isUnitUnlocked(unit3) || !g.justUnlockedLevel || unitOf(ModeMixed+1) != UnitPractice10 {
-		t.Fatal("4/5 on the last level of unit 2 must open unit 3")
-	}
-	if g.isLevelUnlocked(ModeNeighbours) {
-		t.Fatal("inside unit 3 the levels still open one by one")
-	}
-}
-
 // Level numbers are save-file keys, so the older levels must keep theirs.
 func TestOldLevelNumbersUnchanged(t *testing.T) {
-	if ModeCount != 0 || ModeCompare != 4 || ModeAdd != 5 || ModeMixed != 9 || ModeSymbols != 10 {
+	if ModeCount != 0 || ModeCompare != 4 || ModeAdd != 5 || ModeMixed != 9 || ModeSymbols != 10 || ModePictureStory != 14 ||
+		ModeReviewDino != 100 || ModeReviewPirate != 200 || ModeReviewUnicorn != 300 {
 		t.Fatal("a level number changed: existing progress would move to another level")
 	}
 }
