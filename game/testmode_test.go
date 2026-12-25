@@ -18,6 +18,11 @@ func TestTestModeOpensEverything(t *testing.T) {
 			t.Errorf("level %d is locked in test mode", m)
 		}
 	}
+	for _, u := range Units {
+		if !g.isLevelUnlocked(u.Levels[0].Mode) {
+			t.Errorf("unit %q is locked in test mode", u.Title)
+		}
+	}
 	for _, id := range ThemeOrder {
 		if !g.isThemeUnlocked(Themes[id]) {
 			t.Errorf("world %s is locked in test mode", Themes[id].Name)

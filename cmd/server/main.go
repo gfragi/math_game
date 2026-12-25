@@ -29,6 +29,8 @@ func main() {
 		// Enable Cross-Origin Isolation for high-precision timers / WebAssembly audio
 		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
 		w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
+		// Always check for a newer build, as the live site does (firebase.json).
+		w.Header().Set("Cache-Control", "no-cache")
 		fs.ServeHTTP(w, r)
 	})
 

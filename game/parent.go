@@ -78,6 +78,9 @@ func (g *Game) updateParentGate(mx, my float64, clicked bool) bool {
 			g.lockHintTimer = 0
 			g.audio.PlayClick()
 			g.parentUnit = g.unit
+			if u := Units[g.unit]; u.Review {
+				g.parentUnit = u.Focus // review answers count in the lesson units
+			}
 			g.resetStep, g.resetMsgTimer = resetClosed, 0
 			g.state = StateParent
 			return true

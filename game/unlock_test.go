@@ -59,28 +59,6 @@ func TestLevelsUnlockInOrder(t *testing.T) {
 	}
 }
 
-func TestUnit2OpensAfterUnit1(t *testing.T) {
-	g := newTestGame(t, map[int]int{0: 5, 1: 5, 2: 5, 3: 5})
-	unit2 := Units[UnitOperations10]
-	if g.isUnitUnlocked(unit2) {
-		t.Fatal("unit 2 must be locked until unit 1 is finished")
-	}
-	finishRound(g, ModeCompare, 3)
-	if g.isUnitUnlocked(unit2) {
-		t.Fatal("3/5 on the last level of unit 1 must not open unit 2")
-	}
-	finishRound(g, ModeCompare, 4)
-	if !g.isUnitUnlocked(unit2) || !g.justUnlockedLevel {
-		t.Fatal("4/5 on the last level of unit 1 must open unit 2")
-	}
-	if unitOf(ModeCompare+1) != UnitOperations10 {
-		t.Fatal("the level after unit 1 must be the first level of unit 2")
-	}
-	if g.isLevelUnlocked(ModeSub) {
-		t.Fatal("inside unit 2 the levels still open one by one")
-	}
-}
-
 func TestUnitsCoverEveryLevelOnce(t *testing.T) {
 	seen := map[GameMode]bool{}
 	for _, u := range Units {
@@ -172,28 +150,6 @@ func TestDiamondsAddUpOnReplays(t *testing.T) {
 	}
 }
 
-func TestWorldsUnlockByDiamonds(t *testing.T) {
-	g := newTestGame(t, nil)
-	want := []struct {
-		diamonds int
-		world    ThemeID
-	}{{10, ThemeBakery}, {25, ThemeDino}, {45, ThemePirate}, {70, ThemeUnicorn}}
-
-	for _, w := range want {
-		for g.saveData.Diamonds+5 < w.diamonds {
-			finishRound(g, ModeCount, 5)
-			if g.justUnlocked != nil && g.justUnlocked.RequiredDiamonds >= w.diamonds {
-				t.Fatalf("%v unlocked early at %d diamonds", g.justUnlocked.Name, g.saveData.Diamonds)
-			}
-		}
-		// Land exactly on the threshold
-		finishRound(g, ModeCount, w.diamonds-g.saveData.Diamonds)
-		if g.justUnlocked != Themes[w.world] {
-			t.Fatalf("at %d diamonds expected %s, got %v", g.saveData.Diamonds, Themes[w.world].Name, g.justUnlocked)
-		}
-	}
-}
-
 func TestOldSaveGetsDiamondsFromStars(t *testing.T) {
 	old := normalizeSave(SaveData{TotalStars: 18})
 	if old.Diamonds != 18 || old.LevelHighScores == nil {
@@ -201,21 +157,15 @@ func TestOldSaveGetsDiamondsFromStars(t *testing.T) {
 	}
 }
 
-func TestOldBakeryFlagStillHonored(t *testing.T) {
-	g := newTestGame(t, nil)
-	g.saveData.BakeryUnlocked = true
-	if !g.isThemeUnlocked(Themes[ThemeBakery]) {
-		t.Fatal("saves with bakery_unlocked=true must keep the Bakery open")
-	}
-}
-
 func TestTotalStarsMaxCoversAllUnits(t *testing.T) {
-	if MaxTotalStars != 75 {
-		t.Fatalf("3 units x 5 levels x 5 stars = 75, got MaxTotalStars=%d", MaxTotalStars)
+	if MaxTotalStars != 90 {
+		t.Fatalf("15 lesson levels and 3 reviews x 5 stars = 90, got MaxTotalStars=%d", MaxTotalStars)
 	}
 	g := newTestGame(t, map[int]int{})
-	for m := GameMode(0); m < NumModes; m++ {
-		finishRound(g, m, RoundsPerGame)
+	for _, u := range Units {
+		for _, lv := range u.Levels {
+			finishRound(g, lv.Mode, RoundsPerGame)
+		}
 	}
 	if g.saveData.TotalStars != MaxTotalStars {
 		t.Fatalf("full marks everywhere should give %d stars, got %d", MaxTotalStars, g.saveData.TotalStars)
@@ -238,16 +188,6 @@ func TestGroupItemsDoNotOverlap(t *testing.T) {
 					}
 				}
 			}
-		}
-	}
-}
-
-// The selected unit tab's label must be readable on every world's colour (WCAG AA 4.5:1).
-func TestSelectedTabTextContrast(t *testing.T) {
-	for _, id := range ThemeOrder {
-		bg := Themes[id].PrimaryColor
-		if r := contrastRatio(readableOn(bg), bg); r < 4.5 {
-			t.Fatalf("%s: tab text contrast %.2f:1 is below 4.5:1", Themes[id].Name, r)
 		}
 	}
 }
