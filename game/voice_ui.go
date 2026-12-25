@@ -64,6 +64,8 @@ func (g *Game) speakOnEnter() {
 		g.voice.Say(voice.MenuWorld)
 	case StateLevelSelect:
 		g.voice.Say(voice.MenuLevel)
+	case StateXmasStory:
+		g.voice.Say(voice.XmasStory)
 	case StateRoundSuccess:
 		g.voice.Say(g.roundEndVoice()...)
 	case StateHelp:
@@ -78,6 +80,12 @@ func (g *Game) speakOnEnter() {
 // roundEndVoice follows the same choice of title as drawRoundSuccess.
 func (g *Game) roundEndVoice() []string {
 	var keys []string
+	if g.isXmas() {
+		if keys = append(keys, voice.XmasEnd); g.justUnlocked != nil {
+			keys = append(keys, voice.WinNewWorld)
+		}
+		return keys
+	}
 	switch {
 	case g.justUnlocked != nil:
 		keys = append(keys, voice.WinNewWorld)
