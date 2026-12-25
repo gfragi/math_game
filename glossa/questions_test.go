@@ -187,3 +187,35 @@ func TestFirstSyllable(t *testing.T) {
 		}
 	}
 }
+
+func TestSigma(t *testing.T) {
+	g := &Generator{Rand: rand.New(rand.NewSource(3)), Reached: len(Steps) - 1}
+	q := g.wordQuestion(LevelSigma, Word{Text: "σκύλος"})
+	if strings.Join(q.Answer, "") != "σς" || q.Shown[0] != "" || q.Shown[5] != "" || q.Shown[1] != "κ" {
+		t.Fatalf("σκύλος: answer %q shown %q", q.Answer, q.Shown)
+	}
+	for _, w := range Words {
+		for i, r := range []rune(w.Text) {
+			if last := i == len([]rune(w.Text))-1; r == 'ς' && !last || r == 'σ' && last {
+				t.Errorf("%q has the wrong sigma", w.Text)
+			}
+		}
+	}
+	// Every round needs both, from the first step where words can be read.
+	for reached := StepIndex("ι"); reached < len(Steps); reached++ {
+		g.Reached = reached
+		for i := 0; i < 50; i++ {
+			final, inside := 0, 0
+			for _, q := range g.Round(LevelSigma) {
+				if slices.Contains(q.Answer, "ς") {
+					final++
+				} else {
+					inside++
+				}
+			}
+			if final < 2 || inside < 2 {
+				t.Fatalf("step %d: %d words with ς and %d without", reached, final, inside)
+			}
+		}
+	}
+}

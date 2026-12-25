@@ -21,7 +21,7 @@ offline on the web build and on macOS, and no text is sent to any service.
 
 **Sentences with numbers are built from pieces.** "Το 5 χωρίζεται σε 2 και ...;"
 is spoken as `Το` + `πέντε` + `χωρίζεται σε` + `δύο` + `και πόσα;`. That keeps
-the set at 123 clips for all three units instead of several hundred
+the set at 127 clips for all three units instead of several hundred
 full sentences.
 The cost is slightly choppier prosody at the joins; a human recording with a
 steady, neutral tone on the number clips hides most of it.

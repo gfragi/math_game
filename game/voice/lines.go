@@ -163,13 +163,20 @@ const (
 	LockLevelB     = "lock_level_b" // "αστέρια στο προηγούμενο επίπεδο..."
 
 	// End of round
-	WinNewWorld = "win_new_world"
-	WinNewLevel = "win_new_level"
-	WinPerfect  = "win_perfect"
-	WinGood     = "win_good"
-	WinTry      = "win_try"
-	WinRetryA   = "win_retry_a" // "Χρειάζεσαι" + N
-	WinRetryB   = "win_retry_b" // "αστέρια για το επόμενο επίπεδο..."
+	WinNewWorld  = "win_new_world"
+	WinNewLevel  = "win_new_level"
+	WinPerfect   = "win_perfect"
+	WinPerfect10 = "win_perfect_10"
+
+	// Number words (reviews)
+	NumberWord     = "number_word"
+	NumberWordSub  = "number_word_sub"
+	HintNumberWord = "hint_number_word"
+
+	WinGood   = "win_good"
+	WinTry    = "win_try"
+	WinRetryA = "win_retry_a" // "Χρειάζεσαι" + N
+	WinRetryB = "win_retry_b" // "αστέρια για το επόμενο επίπεδο..."
 
 	// Help card
 	Help = "help"
@@ -269,6 +276,10 @@ var fixed = []Line{
 	{WinNewWorld, "Ξεκλείδωσες νέο κόσμο!", ""},
 	{WinNewLevel, "Νέο επίπεδο ξεκλειδώθηκε!", ""},
 	{WinPerfect, "Άριστα! Πέντε χρυσά αστέρια!", ""},
+	{WinPerfect10, "Άριστα! Δέκα χρυσά αστέρια!", ""},
+	{NumberWord, "Ποιον αριθμό λέει η λέξη;", ""},
+	{NumberWordSub, "Διάβασε τη λέξη και πάτησε τον αριθμό!", ""},
+	{HintNumberWord, "Διάβασε τη λέξη αργά, και μέτρησε τις εικόνες!", ""},
 	{WinGood, "Μπράβο! Πολύ καλή σκέψη!", ""},
 	{WinTry, "Καλή προσπάθεια!", ""},
 	{WinRetryA, "Χρειάζεσαι", "Ακολουθεί αριθμός."},

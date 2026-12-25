@@ -70,11 +70,11 @@ func stationCard(i int) engine.Button {
 	return engine.Button{X: x + float64(i%3)*(w+gapX), Y: 150 + float64(i/3)*(h+gapY), W: w, H: h}
 }
 
-// levelCard is level i's card in a 3x3 grid.
+// levelCard is level i's card, four to a row.
 func levelCard(i int) engine.Button {
-	const w, h, gapX, gapY = 370.0, 140.0, 22.0, 8.0
-	x := (sw - (3*w + 2*gapX)) / 2
-	return engine.Button{X: x + float64(i%3)*(w+gapX), Y: 100 + float64(i/3)*(h+gapY), W: w, H: h}
+	const w, h, gapX, gapY = 296.0, 140.0, 12.0, 8.0
+	x := (sw - (4*w + 3*gapX)) / 2
+	return engine.Button{X: x + float64(i%4)*(w+gapX), Y: 100 + float64(i/4)*(h+gapY), W: w, H: h}
 }
 
 func stepButton(i int) engine.Button {
@@ -393,7 +393,11 @@ func (g *Game) drawLevels(screen *ebiten.Image) {
 		}
 		rect(screen, card, fill, border, 4)
 		info := glossa.Levels[l]
-		g.r.DrawText(screen, fmt.Sprintf("%d. %s", l+1, info.Title), card.X+card.W/2, card.Y+12, "large", titleClr, text.AlignCenter)
+		title, size, dy := fmt.Sprintf("%d. %s", l+1, info.Title), "large", 12.0
+		if g.r.TextWidth(title, size) > card.W-16 {
+			size, dy = "medium", 16
+		}
+		g.r.DrawText(screen, title, card.X+card.W/2, card.Y+dy, size, titleClr, text.AlignCenter)
 		g.r.DrawText(screen, info.Desc, card.X+card.W/2, card.Y+52, "small", descClr, text.AlignCenter)
 		if !open {
 			g.r.DrawLockIcon(screen, card.X+card.W/2, card.Y+110, 14, greyInk)

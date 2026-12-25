@@ -10,7 +10,7 @@ func newTestGame(t *testing.T, scores map[int]int) *Game {
 		save.LevelHighScores[m] = s
 		save.TotalStars += s
 	}
-	return &Game{saveData: save, theme: Themes[ThemeForest]}
+	return &Game{saveData: save, theme: Themes[ThemeForest], starGrades: make([]int, RoundsPerGame)}
 }
 
 // finishRound simulates completing a level with the given number of stars.
@@ -164,7 +164,7 @@ func TestTotalStarsMaxCoversAllUnits(t *testing.T) {
 	g := newTestGame(t, map[int]int{})
 	for _, u := range Units {
 		for _, lv := range u.Levels {
-			finishRound(g, lv.Mode, RoundsPerGame)
+			finishRound(g, lv.Mode, roundLength(lv.Mode))
 		}
 	}
 	if g.saveData.TotalStars != MaxTotalStars {

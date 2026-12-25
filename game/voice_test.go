@@ -12,7 +12,7 @@ import (
 func TestQuestionVoiceClipsExist(t *testing.T) {
 	for _, id := range ThemeOrder {
 		th := Themes[id]
-		for mode := GameMode(0); mode < NumModes; mode++ {
+		for _, mode := range append(allLessons(), ModeNumberWord) {
 			for round := 0; round < RoundsPerGame; round++ {
 				for i := 0; i < 50; i++ { // questions are random; sample many
 					q := GenerateQuestion(mode, round, th)

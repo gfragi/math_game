@@ -62,13 +62,13 @@ var Units = []Unit{
 		{ModePictureStory, "5. Προβλήματα με εικόνες", "Διαβάζουμε, μετράμε και βρίσκουμε πόσα είναι όλα μαζί"},
 	}},
 	{ID: UnitReviewDino, World: ThemeDino, Title: "Επανάληψη: Αριθμοί", Review: true, Focus: UnitNumbers10, Levels: []Level{
-		{ModeReviewDino, "1. Η μεγάλη επανάληψη", "Λίγο απ' όλα όσα έμαθες, με πολλούς αριθμούς"},
+		{ModeReviewDino, "1. Η μεγάλη επανάληψη", "10 ερωτήσεις απ' όλα όσα έμαθες, με ζευγαράκια"},
 	}},
 	{ID: UnitReviewPirate, World: ThemePirate, Title: "Επανάληψη: Πράξεις", Review: true, Focus: UnitOperations10, Levels: []Level{
-		{ModeReviewPirate, "1. Η μεγάλη επανάληψη", "Λίγο απ' όλα όσα έμαθες, με πολλές πράξεις"},
+		{ModeReviewPirate, "1. Η μεγάλη επανάληψη", "10 ερωτήσεις απ' όλα όσα έμαθες, με προσθέσεις"},
 	}},
 	{ID: UnitReviewUnicorn, World: ThemeUnicorn, Title: "Επανάληψη: Εξάσκηση", Review: true, Focus: UnitPractice10, Levels: []Level{
-		{ModeReviewUnicorn, "1. Η μεγάλη επανάληψη", "Λίγο απ' όλα όσα έμαθες, με σύμβολα και μανιτάρια"},
+		{ModeReviewUnicorn, "1. Η μεγάλη επανάληψη", "10 ερωτήσεις απ' όλα όσα έμαθες, με σύμβολα"},
 	}},
 }
 
@@ -123,9 +123,9 @@ type Game struct {
 	theme            *Theme
 	unit             UnitID
 	mode             GameMode
-	reviewModes      []GameMode // the exercise behind each question of a review round
+	review           []Question // the questions of a review round, nil in a lesson
 	currentRound     int
-	starGrades       [RoundsPerGame]int
+	starGrades       []int // one per question of the round
 	totalGoldStars   int
 	totalSilverStars int
 	question         Question
@@ -232,12 +232,12 @@ func (g *Game) StartRound(mode GameMode) {
 	g.unit = unitOf(mode)
 	u := Units[g.unit]
 	g.theme = Themes[u.World]
-	g.reviewModes = nil
+	g.review = nil
 	if u.Review {
-		g.reviewModes = reviewPlan(u.Focus, g.saveData.learnedLevels())
+		g.review = reviewRound(u.Focus, g.saveData.learnedLevels(), g.theme)
 	}
 	g.currentRound = 0
-	g.starGrades = [RoundsPerGame]int{}
+	g.starGrades = make([]int, roundLength(mode))
 	g.totalGoldStars = 0
 	g.totalSilverStars = 0
 	g.justUnlocked = nil
@@ -247,11 +247,11 @@ func (g *Game) StartRound(mode GameMode) {
 }
 
 func (g *Game) loadQuestion() {
-	mode := g.mode
-	if g.reviewModes != nil {
-		mode = g.reviewModes[g.currentRound]
+	if g.review != nil {
+		g.question = g.review[g.currentRound]
+	} else {
+		g.question = GenerateQuestion(g.mode, g.currentRound, g.theme)
 	}
-	g.question = GenerateQuestion(mode, g.currentRound, g.theme)
 	g.nextCountOrder = 1
 	g.wobbleTimer = 0
 	g.wobbleBtnIdx = -1
@@ -273,7 +273,7 @@ func (g *Game) onRoundComplete() {
 		lockedBefore[id] = !g.isThemeUnlocked(Themes[id])
 	}
 
-	roundStars := g.totalGoldStars + g.totalSilverStars
+	roundStars := savedStars(g.totalGoldStars+g.totalSilverStars, roundLength(g.mode))
 	if roundStars > g.saveData.LevelHighScores[int(g.mode)] {
 		g.saveData.LevelHighScores[int(g.mode)] = roundStars
 	}
@@ -327,7 +327,7 @@ func (g *Game) Update() error {
 		g.successTimer--
 		if g.successTimer == 0 {
 			g.currentRound++
-			if g.currentRound >= RoundsPerGame {
+			if g.currentRound >= len(g.starGrades) {
 				g.state = StateRoundSuccess
 				g.onRoundComplete()
 				g.audio.PlayFanfare()
@@ -715,8 +715,6 @@ func (g *Game) drawTopBar(screen *ebiten.Image) {
 
 	g.renderer.DrawText(screen, g.theme.Name, ScreenWidth/2, 25, "large", g.theme.PrimaryColor, text.AlignCenter)
 
-	g.renderer.DrawStarMeter(screen, ScreenWidth-285, 42, g.starGrades[:])
-	g.renderer.DrawText(screen, fmt.Sprintf("%d/%d", g.currentRound+1, RoundsPerGame), ScreenWidth-45, 31, "small", g.theme.TextColor, text.AlignStart)
 }
 
 func (g *Game) drawNavButton(screen *ebiten.Image, btn Button, iconType string, clr color.RGBA, hover bool) {
@@ -910,6 +908,9 @@ func (g *Game) drawLevelSelect(screen *ebiten.Image) {
 
 func (g *Game) drawPlaying(screen *ebiten.Image) {
 	g.drawTopBar(screen)
+	n := len(g.starGrades)
+	g.renderer.DrawStarMeter(screen, ScreenWidth-285, 42, g.starGrades)
+	g.renderer.DrawText(screen, fmt.Sprintf("%d/%d", min(g.currentRound+1, n), n), ScreenWidth-38, 31, "small", g.theme.TextColor, text.AlignCenter)
 
 	g.renderer.DrawMascot(screen, g.theme.ID, 120, 240)
 
@@ -931,6 +932,9 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 		for _, it := range g.question.Items {
 			g.renderer.DrawItem(screen, it.X, it.Y, it.Radius, g.theme, it.TapOrder, it.Tapped)
 		}
+
+	case ModeNumberWord:
+		g.drawNumberWord(screen)
 
 	case ModeBondsSmall, ModeBondsAll:
 		totalW := 5*86.0 + 4*12.0
@@ -1090,10 +1094,10 @@ func (g *Game) drawRoundSuccess(screen *ebiten.Image) {
 	} else if g.justUnlockedLevel {
 		g.renderer.DrawText(screen, "ΝΕΟ ΕΠΙΠΕΔΟ ΞΕΚΛΕΙΔΩΘΗΚΕ!", px+popupW/2, py+138, "title", g.theme.AccentColor, text.AlignCenter)
 		g.renderer.DrawText(screen, "Σειρά έχει: "+levelInfo(nextMode).Title, px+popupW/2, py+192, "large", g.theme.PrimaryColor, text.AlignCenter)
-	} else if g.totalGoldStars == RoundsPerGame {
-		g.renderer.DrawText(screen, "ΑΡΙΣΤΑ! 5/5 ΧΡΥΣΑ ΑΣΤΕΡΙΑ!", px+popupW/2, py+138, "title", g.theme.PrimaryColor, text.AlignCenter)
+	} else if n := len(g.starGrades); g.totalGoldStars == n {
+		g.renderer.DrawText(screen, fmt.Sprintf("ΑΡΙΣΤΑ! %d/%d ΧΡΥΣΑ ΑΣΤΕΡΙΑ!", n, n), px+popupW/2, py+138, "title", g.theme.PrimaryColor, text.AlignCenter)
 		g.renderer.DrawText(screen, "Σκέφτηκες εξαιρετικά με την 1η προσπάθεια σε όλα!", px+popupW/2, py+192, "large", g.theme.AccentColor, text.AlignCenter)
-	} else if g.totalGoldStars >= 3 {
+	} else if savedStars(g.totalGoldStars, n) >= 3 {
 		g.renderer.DrawText(screen, "ΜΠΡΑΒΟ! ΠΟΛΥ ΚΑΛΗ ΣΚΕΨΗ!", px+popupW/2, py+138, "title", g.theme.PrimaryColor, text.AlignCenter)
 		msg := fmt.Sprintf("Κέρδισες %d Χρυσά και %d Ασημένια Αστέρια!", g.totalGoldStars, g.totalSilverStars)
 		g.renderer.DrawText(screen, msg, px+popupW/2, py+192, "large", g.theme.AccentColor, text.AlignCenter)
@@ -1103,8 +1107,8 @@ func (g *Game) drawRoundSuccess(screen *ebiten.Image) {
 		g.renderer.DrawText(screen, msg, px+popupW/2, py+192, "large", g.theme.AccentColor, text.AlignCenter)
 	}
 
-	starStartX := px + (popupW-5*56)/2 + 28
-	for s := 0; s < RoundsPerGame; s++ {
+	starStartX := px + (popupW-float64(len(g.starGrades))*56)/2 + 28
+	for s := range g.starGrades {
 		sx := starStartX + float64(s)*56.0
 		sy := py + 255
 		switch g.starGrades[s] {

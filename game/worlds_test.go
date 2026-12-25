@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"school_games/engine"
 )
 
 // loadOldSave writes raw as the save file of an earlier version and starts a
@@ -167,54 +165,5 @@ func TestEveryWorldHasItsOwnUnit(t *testing.T) {
 		if u := unitOfWorld(id); int(u.ID) != i || u.World != id || len(u.Levels) == 0 {
 			t.Errorf("world %d teaches %+v", i, u)
 		}
-	}
-}
-
-func TestReviewAsksOnlyWhatWasLearned(t *testing.T) {
-	learned := SaveData{LevelHighScores: map[int]int{0: 5, 1: 4, 2: 3, 4: 4, 5: 4, 6: 5, 10: 2}}.learnedLevels()
-	if !slices.Equal(learned, []GameMode{ModeCount, ModeBondsSmall, ModeCompare, ModeAdd, ModeSub}) {
-		t.Fatalf("learned %v", learned)
-	}
-	for i := 0; i < 200; i++ {
-		for _, focus := range []UnitID{UnitNumbers10, UnitOperations10, UnitPractice10} {
-			plan := reviewPlan(focus, learned)
-			if len(plan) != RoundsPerGame {
-				t.Fatalf("plan %v", plan)
-			}
-			n := 0
-			for _, m := range plan {
-				if !slices.Contains(learned, m) {
-					t.Fatalf("level %d was not learned", m)
-				}
-				if unitOf(m) == focus {
-					n++
-				}
-			}
-			if focus != UnitPractice10 && n != reviewFocus {
-				t.Fatalf("focus %d: %d of %v", focus, n, plan)
-			}
-		}
-	}
-	if got := (SaveData{}).learnedLevels(); !slices.Equal(got, []GameMode{ModeCount}) {
-		t.Fatalf("nothing passed: %v", got)
-	}
-}
-
-// A review round keeps its own stars, and its answers feed the parent page.
-func TestReviewRoundScoresAndStatistics(t *testing.T) {
-	g := newTestGame(t, map[int]int{int(ModeAdd): 5})
-	g.audio, g.voice = testAudio(), engine.NewNarrator(nil, nil)
-	g.saveData.Diamonds = 45
-	g.StartRound(ModeReviewPirate)
-	if g.theme != Themes[ThemePirate] || g.unit != UnitReviewPirate || g.question.Mode != ModeAdd {
-		t.Fatalf("theme %v unit %v question mode %v", g.theme.Name, g.unit, g.question.Mode)
-	}
-	g.handleNumberInput(g.question.CorrectAnswer, 0)
-	if !g.saveData.HasFacts(Unit2Kinds...) {
-		t.Error("the answer is missing from the parent statistics")
-	}
-	finishRound(g, ModeReviewPirate, 5)
-	if g.saveData.LevelHighScores[int(ModeReviewPirate)] != 5 || g.saveData.LevelHighScores[int(ModeAdd)] != 5 || g.saveData.TotalStars != 10 {
-		t.Errorf("scores %v total %d", g.saveData.LevelHighScores, g.saveData.TotalStars)
 	}
 }

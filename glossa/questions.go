@@ -21,6 +21,7 @@ const (
 	LevelArticle                      // picture + word → ο, η or το
 	LevelSmallWord                    // sentence with έχει, είναι or και missing
 	LevelSentence                     // put the words of a sentence in order
+	LevelSigma                        // picture + word without its sigmas → σ or ς
 	NumLevels
 )
 
@@ -39,6 +40,7 @@ var Levels = [NumLevels]LevelInfo{
 	{"Ο, η ή το;", "Βάλε το σωστό άρθρο"},
 	{"Μικρές λέξεις", "Συμπλήρωσε: έχει, είναι, και"},
 	{"Φτιάξε την πρόταση", "Βάλε τις λέξεις στη σειρά"},
+	{"σ ή ς;", "Βάλε το σωστό σίγμα"},
 }
 
 // QuestionsPerRound matches the math game (RoundsPerGame).
@@ -65,7 +67,8 @@ type Question struct {
 	// Full is what Shown looks like once solved. Nil means the word's letters.
 	// LevelArticle and the sentence levels hold whole words in Full, Shown,
 	// Answer and Keys. LevelAccent has no Keys: Answer is the position of the
-	// accented letter, as a number.
+	// accented letter, as a number. LevelSigma keeps σ and ς apart in Answer
+	// and Keys.
 	Full []string
 }
 
@@ -78,7 +81,7 @@ func (q Question) Steps() []string {
 }
 
 // WholeWords reports whether the level's pieces are words, not letters.
-func (l Level) WholeWords() bool { return l >= LevelArticle && l < NumLevels }
+func (l Level) WholeWords() bool { return l >= LevelArticle && l <= LevelSentence }
 
 // HasPicture reports whether the level shows a word's picture.
 func (l Level) HasPicture() bool {
@@ -104,6 +107,8 @@ func (q Question) Prompt() string {
 		return "Ποια λέξη λείπει;"
 	case LevelSentence:
 		return "Βάλε τις λέξεις στη σειρά!"
+	case LevelSigma:
+		return "Ταιριάζει σ ή ς;"
 	default:
 		return "Γράψε τη λέξη!"
 	}
@@ -126,6 +131,8 @@ func (q Question) Hint() string {
 		return "Διάβασε την πρόταση με κάθε λέξη: ποια ταιριάζει;"
 	case LevelSentence:
 		return "Η πρώτη λέξη έχει κεφαλαίο και η τελευταία έχει τελεία!"
+	case LevelSigma:
+		return "Το ς μπαίνει μόνο στο τέλος της λέξης!"
 	default:
 		return "Πες τη λέξη αργά, γράμμα γράμμα."
 	}
@@ -357,6 +364,9 @@ func (g *Generator) Round(level Level) []Question {
 
 // wordsFor lists the words a level can use at the class's step.
 func (g *Generator) wordsFor(level Level) []Word {
+	if level == LevelSigma {
+		return g.sigmaWords()
+	}
 	var ok func(Word) bool
 	switch level {
 	case LevelMissingSyllable:
@@ -373,6 +383,27 @@ func (g *Generator) wordsFor(level Level) []Word {
 		words = g.candidates(func(Word) bool { return true })
 	}
 	return words
+}
+
+// sigmaWords mixes words that end in ς with words that have only σ, so a
+// round needs both answers. It is empty until the class has reached σ.
+func (g *Generator) sigmaWords() []Word {
+	final := g.candidates(func(w Word) bool { return strings.HasSuffix(w.Text, "ς") })
+	inside := g.candidates(func(w Word) bool {
+		return strings.Contains(w.Text, "σ") && !strings.HasSuffix(w.Text, "ς")
+	})
+	var out []Word
+	for i := 0; i < max(len(final), len(inside)); i++ {
+		if i < len(final) {
+			out = append(out, final[i])
+		}
+		if i < len(inside) {
+			out = append(out, inside[i])
+		}
+	}
+	n := min(QuestionsPerRound, len(out)) // the round itself, in no pattern
+	g.Rand.Shuffle(n, func(i, j int) { out[i], out[j] = out[j], out[i] })
+	return out
 }
 
 // hasOpenLastSyllable: the word ends vowel + consonant + vowel, so the last
@@ -430,6 +461,15 @@ func (g *Generator) wordQuestion(level Level, w Word) Question {
 		q.Shown = []string{"", w.Text}
 		q.Answer = []string{w.Article}
 		q.Keys = []string{"ο", "η", "το"}
+	case LevelSigma:
+		q.Full = ls
+		q.Keys = []string{"σ", "ς"}
+		for i, l := range ls {
+			if l == "σ" || l == "ς" {
+				q.Shown[i] = ""
+				q.Answer = append(q.Answer, l)
+			}
+		}
 	case LevelMissingLetter:
 		d := inDigraph(w.Text)
 		lean := g.target()

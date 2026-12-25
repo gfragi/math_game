@@ -67,6 +67,8 @@ func FactKey(q Question) string {
 			dir = "more"
 		}
 		return fmt.Sprintf("cmp:%s:%d:%d", dir, a, b)
+	case ModeNumberWord:
+		return fmt.Sprintf("word:%d", q.CorrectAnswer)
 	case ModeSymbols:
 		return fmt.Sprintf("sym:%d:%d", q.CompareA, q.CompareB)
 	case ModeNeighbours:
@@ -275,7 +277,7 @@ func (s SaveData) CompareTally(dir string, maxGap int) Tally {
 
 // Fact kinds (key prefixes) shown on each unit's page of the parent view.
 var (
-	Unit1Kinds = []string{"count", "bond", "ten", "cmp"}
+	Unit1Kinds = []string{"count", "word", "bond", "ten", "cmp"}
 	Unit2Kinds = []string{"add", "sub"}
 	Unit3Kinds = []string{"sym", "before", "after"}
 )
@@ -375,6 +377,10 @@ func FactLabel(key string) string {
 	switch p[0] {
 	case "count":
 		return fmt.Sprintf("Μέτρηση %d αντικειμένων", num(1))
+	case "word":
+		if n := num(1); n >= 0 && n < len(numberWords) {
+			return fmt.Sprintf("Η λέξη «%s»: ποιος αριθμός;", numberWords[n])
+		}
 	case "bond":
 		return fmt.Sprintf("%d = %d + ?", num(1), num(2))
 	case "ten":

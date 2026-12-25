@@ -46,6 +46,9 @@ var pictureStories = []pictureStory{
 	{"fish", "Η γυάλα έχει %d ψαράκια.", "Έρχονται άλλα %d.", voice.StoryFishA, voice.StoryFishB},
 }
 
+// numberWords are the numbers as a first grader reads and writes them.
+var numberWords = [...]string{"μηδέν", "ένα", "δύο", "τρία", "τέσσερα", "πέντε", "έξι", "εφτά", "οχτώ", "εννιά", "δέκα"}
+
 const mushroomBlanks = 3 // missing numbers per mushroom
 
 func generatePracticeQuestion(q *Question, roundIndex int, theme *Theme) {
@@ -89,6 +92,14 @@ func generatePracticeQuestion(q *Question, roundIndex int, theme *Theme) {
 		q.SubPrompt = "Γράψε το αποτέλεσμα κάτω από τη γραμμή!"
 		q.PromptVoice = []string{voice.AddHowMany, voice.N(q.PartA), voice.Plus, voice.N(q.PartB)}
 		q.SubVoice = []string{voice.ColumnSub}
+
+	case ModeNumberWord:
+		q.CorrectAnswer = rand.Intn(10) + 1
+		q.Word = numberWords[q.CorrectAnswer]
+		q.Prompt = "Ποιον αριθμό λέει η λέξη;"
+		q.SubPrompt = "Διάβασε τη λέξη και πάτησε τον αριθμό!"
+		q.PromptVoice = []string{voice.NumberWord}
+		q.SubVoice = []string{voice.NumberWordSub}
 
 	case ModePictureStory:
 		st := pictureStories[rand.Intn(len(pictureStories))]
@@ -149,6 +160,10 @@ func (q *Question) setPracticeHint(val int, theme *Theme) {
 		q.ShowItems = true
 		q.SubPrompt = "Το ανοιχτό στόμα κοιτάζει τα περισσότερα. Αν είναι ίσα, βάζουμε το ίσον!"
 		q.SubVoice = []string{voice.HintSymbol}
+	case ModeNumberWord:
+		q.ShowItems = true
+		q.SubPrompt = fmt.Sprintf("Όχι %d! Διάβασε τη λέξη αργά και μέτρησε τις εικόνες!", val)
+		q.SubVoice = []string{voice.No, voice.N(val), voice.HintNumberWord}
 	case ModeNeighbours:
 		q.SubPrompt = fmt.Sprintf("Όχι %d! Μέτρησε με τη σειρά πάνω στην κάμπια!", val)
 		q.SubVoice = []string{voice.No, voice.N(val), voice.HintNeighbour}
