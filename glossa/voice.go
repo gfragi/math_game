@@ -2,6 +2,7 @@ package glossa
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -156,6 +157,9 @@ func LetterVoice(letter string) string {
 
 // PromptVoice is what the narrator says for a question.
 func (q Question) PromptVoice() []string {
+	if q.Xmas {
+		return q.xmasPromptVoice()
+	}
 	switch q.Level {
 	case LevelFindLetter:
 		return []string{VFindA, LetterVoice(q.Target), VFindB}
@@ -207,6 +211,7 @@ func (q Question) HintVoice() []string {
 // VoiceLines lists every Γλώσσα clip, sorted by key.
 func VoiceLines() []VoiceLine {
 	out := append([]VoiceLine(nil), voiceFixed...)
+	out = append(out, xmasVoiceLines()...)
 	for i, name := range StationNames {
 		out = append(out, VoiceLine{StationVoice(i), name, "Όνομα σταθμού."})
 	}
@@ -214,7 +219,7 @@ func VoiceLines() []VoiceLine {
 		out = append(out, VoiceLine{LetterVoice(l), name, "Όνομα γράμματος."})
 	}
 	seen := map[string]bool{}
-	for _, w := range Words {
+	for _, w := range slices.Concat(Words, XmasWords) {
 		k := WordVoice(w)
 		if seen[k] {
 			continue

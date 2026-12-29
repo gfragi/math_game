@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"school_games/engine"
+	"school_games/xmas"
 )
 
 // A review round mixes ReviewQuestions questions over the skills of a first
@@ -16,6 +17,9 @@ const ReviewQuestions = 10
 
 // roundLength is how many questions a round of level m has.
 func roundLength(m GameMode) int {
+	if m == ModeXmas {
+		return xmas.Jobs
+	}
 	if Units[unitOf(m)].Review {
 		return ReviewQuestions
 	}

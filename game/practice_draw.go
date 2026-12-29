@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"school_games/engine"
+	"school_games/xmasart"
 )
 
 // The Unit 3 levels draw on white panels with fixed colours, so they look
@@ -128,11 +129,15 @@ func (g *Game) drawSymbolQuestion(screen *ebiten.Image) {
 		}
 		g.renderer.DrawText(screen, fmt.Sprintf("%d", n), x+150, 248, "huge", panelInk, text.AlignCenter)
 		for k := 0; k < n; k++ {
-			g.renderer.DrawItem(screen, x+46+float64(k%5)*52, 375+float64(k/5)*62, 21, g.theme, 0, false)
+			g.drawItem(screen, x+46+float64(k%5)*52, 375+float64(k/5)*62, 21, 0, false)
 		}
 	}
 	side(250, q.CompareA)
 	side(730, q.CompareB)
+	if q.Xmas != nil {
+		xmasart.Draw(screen, q.Xmas.Holder, 300, 292, 34)
+		xmasart.Draw(screen, q.Xmas.Holder, 780, 292, 34)
+	}
 	label := "?"
 	if g.answered() {
 		label = symbolText[q.CorrectAnswer]
@@ -150,16 +155,24 @@ func (g *Game) drawNeighbours(screen *ebiten.Image) {
 		}
 		g.drawCircle(screen, x, 340, 58, label, "huge", active)
 	}
+	if q.Xmas != nil {
+		xmasart.Draw(screen, q.Xmas.Thing, 310, 300, 44)
+		xmasart.Draw(screen, q.Xmas.Thing, 970, 300, 44)
+	}
 	if q.StepAttempts == 0 {
 		return
 	}
 	// Help: a caterpillar with the whole row 0..10; numbers still to be found are left empty
-	vector.StrokeLine(screen, 258+16, 432, 258+8, 416, 3, panelGreen, true)
-	vector.StrokeLine(screen, 258+32, 430, 258+38, 414, 3, panelGreen, true)
-	vector.DrawFilledCircle(screen, 283, 455, 27, panelGreen, true)
-	vector.DrawFilledCircle(screen, 275, 449, 4, panelWhite, true)
-	vector.DrawFilledCircle(screen, 291, 449, 4, panelWhite, true)
-	vector.StrokeLine(screen, 275, 465, 291, 465, 3, panelWhite, true)
+	if q.Xmas != nil {
+		vector.StrokeLine(screen, 262, 455, 1018, 455, 4, panelGreen, true) // the string of lamps
+	} else {
+		vector.StrokeLine(screen, 258+16, 432, 258+8, 416, 3, panelGreen, true)
+		vector.StrokeLine(screen, 258+32, 430, 258+38, 414, 3, panelGreen, true)
+		vector.DrawFilledCircle(screen, 283, 455, 27, panelGreen, true)
+		vector.DrawFilledCircle(screen, 275, 449, 4, panelWhite, true)
+		vector.DrawFilledCircle(screen, 291, 449, 4, panelWhite, true)
+		vector.StrokeLine(screen, 275, 465, 291, 465, 3, panelWhite, true)
+	}
 	for n := 0; n <= 10; n++ {
 		label, active := fmt.Sprintf("%d", n), false
 		for i, a := range q.Answers {
@@ -212,7 +225,12 @@ func (g *Game) drawColumnAddition(screen *ebiten.Image) {
 	drawPanel(screen, 300, 226, 680, 300, panelGreen)
 	for row, n := range []int{q.PartA, q.PartB} {
 		for k := 0; k < n; k++ {
-			g.renderer.DrawItem(screen, 340+float64(k%5)*56, 262+float64(row)*100+float64(k/5)*48, 19, g.theme, 0, false)
+			x, y := 340+float64(k%5)*56, 262+float64(row)*100+float64(k/5)*48
+			if t := q.Xmas; row == 1 && t != nil && t.Thing2 != "" {
+				xmasart.Draw(screen, t.Thing2, x, y, 19)
+				continue
+			}
+			g.drawItem(screen, x, y, 19, 0, false)
 		}
 	}
 	const right = 850.0
@@ -242,6 +260,10 @@ func (g *Game) drawPictureStory(screen *ebiten.Image) {
 	group := func(x float64, items []CountItem) {
 		drawPanel(screen, x, 232, 300, 190, panelGreen)
 		for _, it := range items {
+			if q.Xmas != nil {
+				g.drawItem(screen, it.X, it.Y, it.Radius, 0, false)
+				continue
+			}
 			drawStoryObject(screen, q.Object, it.X, it.Y, it.Radius)
 		}
 	}
@@ -262,7 +284,7 @@ func (g *Game) drawNumberWord(screen *ebiten.Image) {
 	if q.ShowItems {
 		wordY = y + 25
 		for k := 0; k < q.CorrectAnswer; k++ {
-			g.renderer.DrawItem(screen, x+w/2+float64(k%5-2)*62, y+140+float64(k/5)*66, 22, g.theme, 0, false)
+			g.drawItem(screen, x+w/2+float64(k%5-2)*62, y+140+float64(k/5)*66, 22, 0, false)
 		}
 	}
 	label := q.Word

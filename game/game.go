@@ -12,6 +12,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"school_games/game/voice"
+	"school_games/xmas"
+	"school_games/xmasart"
 )
 
 const (
@@ -236,8 +238,13 @@ func (g *Game) StartRound(mode GameMode) {
 	if u.Review {
 		g.review = reviewRound(u.Focus, g.saveData.learnedLevels(), g.theme)
 	}
+	g.beginRound()
+}
+
+// beginRound starts the round of g.mode from its first question.
+func (g *Game) beginRound() {
 	g.currentRound = 0
-	g.starGrades = make([]int, roundLength(mode))
+	g.starGrades = make([]int, roundLength(g.mode))
 	g.totalGoldStars = 0
 	g.totalSilverStars = 0
 	g.justUnlocked = nil
@@ -274,7 +281,9 @@ func (g *Game) onRoundComplete() {
 	}
 
 	roundStars := savedStars(g.totalGoldStars+g.totalSilverStars, roundLength(g.mode))
-	if roundStars > g.saveData.LevelHighScores[int(g.mode)] {
+	if g.isXmas() {
+		g.saveData.XmasBest = max(g.saveData.XmasBest, roundStars)
+	} else if roundStars > g.saveData.LevelHighScores[int(g.mode)] {
 		g.saveData.LevelHighScores[int(g.mode)] = roundStars
 	}
 
@@ -382,13 +391,17 @@ func (g *Game) Update() error {
 	}
 
 	if clicked && g.state != StateThemeSelect {
-		if g.btnHome.Contains(fmx, fmy) {
+		if !g.isXmas() && g.btnHome.Contains(fmx, fmy) {
 			g.audio.PlayClick()
 			g.state = StateLevelSelect
 			return nil
 		}
-		if g.btnTheme.Contains(fmx, fmy) {
+		if g.btnTheme.Contains(fmx, fmy) && !(g.isXmas() && g.state == StateRoundSuccess) {
 			g.audio.PlayClick()
+			if g.isXmas() {
+				g.leaveXmas()
+				return nil
+			}
 			g.state = StateThemeSelect
 			return nil
 		}
@@ -401,7 +414,16 @@ func (g *Game) Update() error {
 		g.updateLevelSelect(fmx, fmy, clicked)
 	case StatePlaying:
 		g.updatePlaying(fmx, fmy, clicked)
+	case StateXmasStory:
+		if clicked && xmasStartButton.Contains(fmx, fmy) {
+			g.audio.PlayClick()
+			g.startXmasRound()
+		}
 	case StateRoundSuccess:
+		if g.isXmas() {
+			g.updateXmasDone(fmx, fmy, clicked)
+			return nil
+		}
 		g.updateRoundSuccess(fmx, fmy, clicked)
 	}
 
@@ -410,6 +432,11 @@ func (g *Game) Update() error {
 
 func (g *Game) updateThemeSelect(mx, my float64, clicked bool) {
 	if !clicked {
+		return
+	}
+	if xmasart.Open() && xmasButton.Contains(mx, my) {
+		g.audio.PlayClick()
+		g.openXmas()
 		return
 	}
 	for i, id := range ThemeOrder {
@@ -532,7 +559,11 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 		}
 
 		g.successTimer = 50
-		g.voice.Say([]string{voice.Praise1, voice.Praise2, voice.Praise3}[rand.Intn(3)])
+		if g.isXmas() {
+			g.voice.Say(voice.XmasLamp(rand.Intn(len(xmas.LampLines))))
+		} else {
+			g.voice.Say([]string{voice.Praise1, voice.Praise2, voice.Praise3}[rand.Intn(3)])
+		}
 		g.spawnCelebrationConfetti()
 	} else {
 		g.saveData.RecordWrong(g.question, val)
@@ -543,6 +574,11 @@ func (g *Game) handleNumberInput(val int, btnIdx int) {
 		g.wobbleBtnIdx = btnIdx
 		g.wobbleTimer = 25
 
+		if g.question.Xmas != nil {
+			g.question.setXmasHint(val)
+			g.voice.Say(g.question.SubVoice...)
+			return
+		}
 		switch g.question.Mode {
 		case ModeBondsSmall, ModeBondsAll:
 			if g.question.Attempts == 1 {
@@ -672,8 +708,14 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.drawLevelSelect(screen)
 	case StatePlaying:
 		g.drawPlaying(screen)
+	case StateXmasStory:
+		g.drawXmasStory(screen)
 	case StateRoundSuccess:
-		g.drawRoundSuccess(screen)
+		if g.isXmas() {
+			g.drawXmasDone(screen)
+		} else {
+			g.drawRoundSuccess(screen)
+		}
 	case StateParent:
 		g.drawParent(screen)
 	case StateHelp:
@@ -708,7 +750,9 @@ func (g *Game) drawTopBar(screen *ebiten.Image) {
 	hHome := g.btnHome.Contains(float64(mx), float64(my))
 	hTheme := g.btnTheme.Contains(float64(mx), float64(my))
 
-	g.drawNavButton(screen, g.btnHome, "list", g.theme.PrimaryColor, hHome)
+	if !g.isXmas() {
+		g.drawNavButton(screen, g.btnHome, "list", g.theme.PrimaryColor, hHome)
+	}
 	g.drawNavButton(screen, g.btnTheme, "palette", g.theme.PrimaryColor, hTheme)
 	g.drawHelpButton(screen, g.btnHelp, g.theme.PrimaryColor)
 	g.drawVoiceButton(screen, g.btnVoice, g.theme.PrimaryColor)
@@ -832,6 +876,9 @@ func (g *Game) drawThemeSelect(screen *ebiten.Image) {
 	}
 
 	g.drawParentGate(screen)
+	if xmasart.Open() {
+		g.drawXmasButton(screen)
+	}
 
 	// Lock hint banner if clicked
 	if g.lockHintTimer > 0 {
@@ -912,7 +959,11 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 	g.renderer.DrawStarMeter(screen, ScreenWidth-285, 42, g.starGrades)
 	g.renderer.DrawText(screen, fmt.Sprintf("%d/%d", min(g.currentRound+1, n), n), ScreenWidth-38, 31, "small", g.theme.TextColor, text.AlignCenter)
 
-	g.renderer.DrawMascot(screen, g.theme.ID, 120, 240)
+	if g.isXmas() {
+		xmasart.DrawTree(screen, 125, 110, 330, g.xmasLit())
+	} else {
+		g.renderer.DrawMascot(screen, g.theme.ID, 120, 240)
+	}
 
 	bubbleX := 220.0
 	bubbleY := 115.0
@@ -927,10 +978,18 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 		g.drawReplayButton(screen)
 	}
 
-	switch g.question.Mode {
+	mode := g.question.Mode
+	if t := g.question.Xmas; t != nil && t.Skill == voice.XmasPairs {
+		g.drawXmasPairs(screen)
+		mode = -1 // already drawn
+	}
+	switch mode {
 	case ModeCount:
+		if t := g.question.Xmas; t != nil {
+			xmasart.Draw(screen, t.Holder, 1040, 380, 80)
+		}
 		for _, it := range g.question.Items {
-			g.renderer.DrawItem(screen, it.X, it.Y, it.Radius, g.theme, it.TapOrder, it.Tapped)
+			g.drawItem(screen, it.X, it.Y, it.Radius, it.TapOrder, it.Tapped)
 		}
 
 	case ModeNumberWord:
@@ -969,7 +1028,7 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 		for k := 0; k < g.question.CompareA; k++ {
 			ix := leftX - 110 + float64(k%5)*40
 			iy := stageY - 15 + float64(k/5)*45
-			g.renderer.DrawItem(screen, ix, iy, 18, g.theme, 0, false)
+			g.drawItem(screen, ix, iy, 18, 0, false)
 		}
 
 		vector.DrawFilledRect(screen, float32(rightX-80), float32(stageY-80), 220, 160, color.RGBA{255, 255, 255, 230}, true)
@@ -978,7 +1037,7 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 		for k := 0; k < g.question.CompareB; k++ {
 			ix := rightX - 50 + float64(k%5)*40
 			iy := stageY - 15 + float64(k/5)*45
-			g.renderer.DrawItem(screen, ix, iy, 18, g.theme, 0, false)
+			g.drawItem(screen, ix, iy, 18, 0, false)
 		}
 
 	case ModeFamilies:
@@ -988,7 +1047,7 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 		g.renderer.DrawText(screen, "Οικογένεια πράξεων:", ScreenWidth/2, 262, "large", g.theme.PrimaryColor, text.AlignCenter)
 		addEq := fmt.Sprintf("%d  +  %d  =  %d", g.question.PartA, g.question.PartB, g.question.TargetTotal)
 		g.renderer.DrawText(screen, addEq, ScreenWidth/2, 310, "title", g.theme.AccentColor, text.AlignCenter)
-		subEq := fmt.Sprintf("%d  -  %d  =  ?", g.question.TargetTotal, g.question.PartB)
+		subEq := fmt.Sprintf("%d  -  %d  =  %s", g.question.TargetTotal, g.question.PartB, g.resultLabel())
 		g.renderer.DrawText(screen, subEq, ScreenWidth/2, 368, "title", g.theme.PrimaryColor, text.AlignCenter)
 
 	case ModeAdd, ModeSub, ModeStory, ModeMixed:
@@ -1000,13 +1059,13 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 			vector.DrawFilledRect(screen, 380, 240, 520, 180, color.RGBA{255, 255, 255, 230}, true)
 			vector.StrokeRect(screen, 380, 240, 520, 180, 3, g.theme.PrimaryColor, true)
 			for _, it := range g.question.Items {
-				g.renderer.DrawItem(screen, it.X, it.Y, it.Radius, g.theme, 0, false)
+				g.drawItem(screen, it.X, it.Y, it.Radius, 0, false)
 				if it.Removed {
 					g.renderer.DrawCrossOut(screen, it.X, it.Y, it.Radius)
 				}
 			}
 		}
-		eq := fmt.Sprintf("%d  %s  %d  =  ?", g.question.PartA, g.question.OpSymbol, g.question.PartB)
+		eq := fmt.Sprintf("%d  %s  %d  =  %s", g.question.PartA, g.question.OpSymbol, g.question.PartB, g.resultLabel())
 		g.renderer.DrawText(screen, eq, ScreenWidth/2, 455, "title", g.theme.PrimaryColor, text.AlignCenter)
 	}
 
@@ -1271,7 +1330,7 @@ func (g *Game) drawItemGroup(screen *ebiten.Image, items []CountItem, x, y, w, h
 	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 3, g.theme.PrimaryColor, true)
 	g.renderer.DrawText(screen, fmt.Sprintf("%d", count), x+w/2, y-32, "large", g.theme.PrimaryColor, text.AlignCenter)
 	for _, it := range items {
-		g.renderer.DrawItem(screen, it.X, it.Y, it.Radius, g.theme, 0, false)
+		g.drawItem(screen, it.X, it.Y, it.Radius, 0, false)
 	}
 }
 

@@ -33,6 +33,10 @@ type SaveData struct {
 	// Recent holds the last RecentAnswers answers per step key (a letter,
 	// or a digraph such as μπ): true is right. It decides the wagons.
 	Recent map[string][]bool `json:"recent,omitempty"`
+	// The Christmas round: best stars out of 5, and the jobs of the last
+	// round, so the next one can use others.
+	XmasBest int      `json:"xmas_best,omitempty"`
+	XmasSeen []string `json:"xmas_seen,omitempty"`
 	// VoiceOff: the child or a grown-up muted the narration.
 	VoiceOff bool `json:"voice_off,omitempty"`
 }

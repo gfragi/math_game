@@ -1,6 +1,10 @@
 package game
 
-import "image/color"
+import (
+	"image/color"
+
+	"school_games/game/voice"
+)
 
 // UnitID is a teaching unit (Ενότητα) and its index in Units. Each world
 // teaches one unit.
@@ -56,6 +60,10 @@ const (
 	// ModeNumberWord (read «εφτά», tap 7) is asked only in reviews, so it
 	// has no level and no stars of its own.
 	ModeNumberWord GameMode = 400
+
+	// ModeXmas is the Christmas round (xmas.go). Its best score is
+	// SaveData.XmasBest, so it does not count in TotalStars.
+	ModeXmas GameMode = 500
 )
 
 type GameState int
@@ -66,7 +74,8 @@ const (
 	StatePlaying
 	StateRoundSuccess
 	StateHelp
-	StateParent // parent/teacher progress view, behind a press-and-hold gate
+	StateXmasStory // the Christmas story, before its round
+	StateParent    // parent/teacher progress view, behind a press-and-hold gate
 )
 
 type CountItem struct {
@@ -100,6 +109,8 @@ type Question struct {
 	DisabledNumbers map[int]bool
 
 	Word string // number words: the word to read
+
+	Xmas *voice.XmasText // the Christmas round: this job's text and pictures
 
 	// Unit 3 (practice.go)
 	ShowItems    bool   // symbols: show the objects under the numbers

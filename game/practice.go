@@ -120,6 +120,10 @@ func (q *Question) setStep(i int) {
 	q.StepAttempts = 0
 	q.CorrectAnswer = q.Answers[i]
 	q.DisabledNumbers = make(map[int]bool)
+	if q.Xmas != nil {
+		q.setXmasStep()
+		return
+	}
 
 	switch q.Mode {
 	case ModeNeighbours:

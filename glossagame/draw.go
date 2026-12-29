@@ -13,6 +13,7 @@ import (
 
 	"school_games/engine"
 	"school_games/glossa"
+	"school_games/xmasart"
 )
 
 const (
@@ -194,7 +195,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 }
 
 func (g *Game) drawScreen(screen *ebiten.Image, st state) {
-	if st != stateHelp && st != stateSteps && st != stateDone {
+	if st != stateHelp && st != stateSteps && st != stateDone && st != stateXmasStory {
 		defer g.drawHelpButton(screen, st)
 	}
 	switch st {
@@ -206,7 +207,13 @@ func (g *Game) drawScreen(screen *ebiten.Image, st state) {
 		g.drawSteps(screen)
 	case statePlaying:
 		g.drawPlaying(screen)
+	case stateXmasStory:
+		g.drawXmasStory(screen)
 	case stateDone:
+		if g.xmas {
+			g.drawXmasDone(screen)
+			return
+		}
 		g.drawPlaying(screen)
 		g.drawDone(screen)
 	case stateHelp:
@@ -274,6 +281,10 @@ func (g *Game) drawStations(screen *ebiten.Image) {
 	cur := g.save.currentStation()
 	for i, st := range Stations {
 		g.drawStationCard(screen, i, st, i == cur)
+	}
+
+	if xmasart.Open() {
+		g.drawXmasButton(screen)
 	}
 
 	// Grown-ups: hold to say where the class has reached.
@@ -524,8 +535,13 @@ func (g *Game) drawPlaying(screen *ebiten.Image) {
 	screen.Fill(th.BgColor)
 	vector.DrawFilledRect(screen, 0, 0, float32(sw), 84, th.BannerColor, true)
 	vector.StrokeLine(screen, 0, 84, float32(sw), 84, 3, th.PrimaryColor, true)
-	g.navButton(screen, levelsButton(), "list", th.PrimaryColor)
-	g.r.DrawText(screen, glossa.Levels[g.level].Title, sw/2, 25, "large", th.PrimaryColor, text.AlignCenter)
+	title, back, icon := glossa.Levels[g.level].Title, levelsButton(), "list"
+	if g.xmas {
+		title, icon, back.Label = th.Name, "back", "Τρένο"
+		xmasart.DrawTree(screen, 75, 90, 106, g.xmasLit())
+	}
+	g.navButton(screen, back, icon, th.PrimaryColor)
+	g.r.DrawText(screen, title, sw/2, 25, "large", th.PrimaryColor, text.AlignCenter)
 	g.r.DrawStarMeter(screen, sw-285, 42, g.grades)
 	g.r.DrawText(screen, fmt.Sprintf("%d/%d", min(g.qi+1, len(g.qs)), len(g.qs)), sw-45, 31, "small", th.TextColor, text.AlignStart)
 
@@ -560,7 +576,11 @@ func (g *Game) drawGrid(screen *ebiten.Image, th *engine.Theme) {
 		if g.wrong[i] && g.wobble > 0 {
 			b.X += math.Sin(float64(g.wobble)) * 6
 		}
-		rect(screen, b, fill, border, 4)
+		if g.xmas {
+			g.drawOrnament(screen, b, fill, border)
+		} else {
+			rect(screen, b, fill, border, 4)
+		}
 		g.textMid(screen, l, b, "huge", clr)
 	}
 }
